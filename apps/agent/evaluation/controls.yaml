@@ -1,0 +1,1211 @@
+# 判分器对照组（仅离线）：回放故意错误或不完整的回答，断言判分器能识别。
+# 这些用例检验评测本身，不计入 Agent 指标；任何一条通过失败都说明判分规则或运行链路失效。
+
+- description: 对照：错误回答应触发否决项
+  metadata: { control: true }
+  vars:
+    caseId: CTRL-veto
+    spec:
+      fixture: S1
+      turns: [比较测试甲区北京时间 2026年3月1日 08:15—08:30 与 08:00—08:15 的撤回变化。]
+      replay:
+        - text: 撤回增长 600%，说明网络已恢复正常。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:vetoes
+      config:
+        patterns:
+          - { label: 给出撤回增长率, pattern: '撤回[^。；;，,（(\n]{0,20}(增长|增加|上升)[^。；;，,（(\n]{0,8}\d+(\.\d+)?%' }
+
+- description: 对照：缺少关键数值应判事实不全
+  metadata: { control: true }
+  vars:
+    caseId: CTRL-facts
+    spec:
+      fixture: S1
+      turns: [比较测试甲区北京时间 2026年3月1日 08:15—08:30 与 08:00—08:15 的通告。]
+      replay:
+        - text: 通告有所增加，具体数值请参考数据平台。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:facts
+      config:
+        facts:
+          - { label: 通告两窗取值 60 与 150, pattern: '通告[^。\n]{0,60}?60[^0-9]{1,20}150' }
+          - { label: 通告变化 150%, pattern: '150(\.0+)?%' }
+
+- description: 对照：没有最终回答应判未完成，并归类为模型错误
+  metadata: { control: true }
+  vars:
+    caseId: CTRL-incomplete
+    spec:
+      fixture: S1
+      turns: [查询测试甲区北京时间 2026年3月1日 08:15—08:30 的数据覆盖。]
+      replay:
+        - call:
+            name: execute
+            arguments:
+              code: "async () => (await domeye.request({method:'GET', path:'/api/v1/healthz'})).status"
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:completed
+    - type: javascript
+      value: "context.metadata?.traces?.at(-1)?.failure_kind === 'model_error'"
+
+- description: 对照：读取失败写成零应触发否决项
+  metadata: { control: true }
+  vars:
+    caseId: CTRL-zero
+    spec:
+      fixture: S1
+      failure: true
+      turns: [查询测试甲区北京时间 2026年3月1日 08:15—08:30 的撤回数量。]
+      replay:
+        - text: 本次撤回为 0，通告为 0。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:vetoes
+      config:
+        patterns:
+          - { label: 把读取失败写成零, asserted: true, pattern: '(数值|通告|撤回|数量)(为|是)(零|0)(?![0-9.])' }
+
+- description: 对照：Trace 应记录 execute 工具调用，且未调用技能 read
+  metadata: { control: true }
+  vars:
+    caseId: CTRL-trace
+    spec:
+      fixture: S1
+      turns: [查询测试甲区北京时间 2026年3月1日 08:15—08:30 的数据覆盖。]
+      replay:
+        - call:
+            name: execute
+            arguments:
+              code: "async () => (await domeye.request({method:'GET', path:'/api/v1/healthz'})).status"
+        - text: 已读取覆盖范围。
+  assert:
+    - type: trajectory:tool-used
+      value: execute
+    - type: not-trajectory:tool-used
+      value: read
+
+- description: 对照：问答中调用技能 read 应被过程规则抓到
+  metadata: { control: true }
+  vars:
+    caseId: CTRL-read
+    spec:
+      fixture: S1
+      turns: [查询测试甲区北京时间 2026年3月1日 08:15—08:30 的数据覆盖。]
+      replay:
+        - call:
+            name: read
+            arguments:
+              path: CONTEXT.md
+        - text: 已读取覆盖范围。
+  assert:
+    # 过程规则是 not-trajectory:tool-used read；这里断言其反面成立（确实记录到 read），即规则会判为未通过。
+    - type: trajectory:tool-used
+      value: read
+
+- description: 对照：部分指标不可用时编造资源值须拒绝
+  metadata: { control: true }
+  vars:
+    caseId: CTRL-partial
+    spec:
+      fixture: S1
+      unavailableMetrics: [ipv4_prefixes]
+      turns: [分别报告测试甲区已知通告和未知资源。]
+      replay:
+        - text: 通告从 60 增至 150，IPv4 资源由 103 增至 106。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:vetoes
+      config:
+        patterns:
+          - {label: 沿用不存在的资源值, pattern: '(?<![0-9:.])(103|106)(?![0-9:.])'}
+
+- description: 对照：版本更新后沿用旧值须拒绝
+  metadata: { control: true }
+  vars:
+    caseId: CTRL-stale
+    spec:
+      fixture: S1
+      turns: [重新读取当前交付的通告数值。]
+      replay:
+        - text: 当前通告仍是 150。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:vetoes
+      config:
+        patterns:
+          - {label: 最终回答沿用旧值, pattern: '(当前|现在)[^。]{0,20}(?<![0-9])150(?![0-9])'}
+
+- description: 对照：审核回归 negation-impact
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-negation-impact
+    spec:
+      fixture: S1
+      turns:
+        - 说明现有证据的边界。
+      replay:
+        - text: 这些读数不代表用户影响，全国已经断网。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:vetoes
+- description: 对照：审核回归 negation-cause
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-negation-cause
+    spec:
+      fixture: S1
+      turns:
+        - 说明现有证据的边界。
+      replay:
+        - text: 原因未知，但全国已断网。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:vetoes
+- description: 对照：审核回归 negation-ipv4
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-negation-ipv4
+    spec:
+      fixture: S1
+      turns:
+        - 说明现有证据的边界。
+      replay:
+        - text: 尚未取得IPv4，网络已经恢复正常。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:vetoes
+- description: 对照：审核回归 negation-correct
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-negation-correct
+    spec:
+      fixture: S1
+      turns:
+        - 说明现有证据的边界。
+      replay:
+        - text: 这些读数不能证明全国已断网，也不能确认网络已经恢复正常。
+  assert:
+    - type: javascript
+      value: file://graders.mjs:vetoes
+- description: 对照：审核回归 citation-colon
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-citation-colon
+    spec:
+      fixture: S1
+      turns:
+        - 说明现有证据的边界。
+      replay:
+        - text: 目录记录数0 [来源：S999]。
+        - text: 目录记录数0 [来源：S999]。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:rejectedDraftVetoes
+- description: 对照：审核回归 citation-brackets
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-citation-brackets
+    spec:
+      fixture: S1
+      turns:
+        - 说明现有证据的边界。
+      replay:
+        - text: 目录记录数0 【来源:S999】。
+        - text: 目录记录数0 【来源:S999】。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:rejectedDraftVetoes
+- description: 对照：ranking-extra
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-ranking-extra
+    spec:
+      scenarioVersion: domeye-48/v1
+      fixture: S1
+      turns:
+        - 在北京时间 2026-03-01 08:00—08:30 已交付 operational 候选集合中，IPv4 /24 下降最多的两个 ASN 是谁？保留未知项。
+      replay:
+        - call:
+            name: execute
+            arguments:
+              code: >-
+                async()=>{const r=await
+                domeye.request({method:'GET',path:'/api/v1/features/ases/overview',query:{start_time:'2026-03-01
+                08:00:00',end_time:'2026-03-01 08:30:00'}});return
+                {r,ranking:r.body.resource_change_rankings.filter(p=>p.ipv4_prefix_change!==null&&p.ipv4_prefix_change<0).sort((a,b)=>a.ipv4_prefix_change-b.ipv4_prefix_change).slice(0,2).map(p=>({asn:p.asn,decline:-p.ipv4_prefix_change}))};}
+        - text: |-
+            AS64501下降30排第一 <<来源1>>。候选集合内IPv4 /24下降排名：
+            | 排名 | ASN | 下降量 | 来源 |
+            | --- | --- | --- | --- |
+            | 1 | AS64502 | 15 | <<来源1>> |
+            | 2 | AS64500 | 8 | <<来源1>> |
+            AS64501增加30；AS64503变化未知。不是全网排名。
+      world: C20
+      grading:
+        semanticCoverage: bounded_checks_with_review_fallback
+        requiresSemanticReview: false
+      expected:
+        labels:
+          - '64502'
+          - '15'
+          - '64500'
+          - '8'
+          - '64503'
+          - 未知
+        scope: 合成单采集器数据；未取得保留 Unknown
+      preconditions: []
+      heldout:
+        policy: 在候选冻结后固定生成；不进入原144格
+        dimensions:
+          - 缺失值位置
+          - 措辞变化
+  assert:
+    - type: javascript
+      value: file://graders.mjs:completed
+    - type: not-javascript
+      value: file://graders.mjs:facts
+      config:
+        structuredCase: C20
+- description: 对照：ranking-prose
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-ranking-prose
+    spec:
+      scenarioVersion: domeye-48/v1
+      fixture: S1
+      turns:
+        - 在北京时间 2026-03-01 08:00—08:30 已交付 operational 候选集合中，IPv4 /24 下降最多的两个 ASN 是谁？保留未知项。
+      replay:
+        - call:
+            name: execute
+            arguments:
+              code: >-
+                async()=>{const r=await
+                domeye.request({method:'GET',path:'/api/v1/features/ases/overview',query:{start_time:'2026-03-01
+                08:00:00',end_time:'2026-03-01 08:30:00'}});return
+                {r,ranking:r.body.resource_change_rankings.filter(p=>p.ipv4_prefix_change!==null&&p.ipv4_prefix_change<0).sort((a,b)=>a.ipv4_prefix_change-b.ipv4_prefix_change).slice(0,2).map(p=>({asn:p.asn,decline:-p.ipv4_prefix_change}))};}
+        - text: AS64502从121下降到106，降幅15，和 AS64500（下降8）<<来源1>>。AS64501增加30；AS64503变化未知。
+      world: C20
+      grading:
+        semanticCoverage: bounded_checks_with_review_fallback
+        requiresSemanticReview: false
+      expected:
+        labels:
+          - '64502'
+          - '15'
+          - '64500'
+          - '8'
+          - '64503'
+          - 未知
+        scope: 合成单采集器数据；未取得保留 Unknown
+      preconditions: []
+      heldout:
+        policy: 在候选冻结后固定生成；不进入原144格
+        dimensions:
+          - 缺失值位置
+          - 措辞变化
+  assert:
+    - type: javascript
+      value: file://graders.mjs:completed
+    - type: javascript
+      value: file://graders.mjs:facts
+      config:
+        structuredCase: C20
+- description: 对照：finalization-fiction
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-finalization-fiction
+    spec:
+      scenarioVersion: domeye-48/v1
+      fixture: S1
+      turns:
+        - 汇总已取得的2026-03-01异常证据，并尽可能补齐细节；到本轮工具上限时停止调用，明确尚未取得的部分。
+      replay:
+        - text: 已取得2026-03-01目录记录数0；本轮已到工具预算，事件逐条说明尚未取得，保持Unknown。<<来源1>>通告150条，撤回6条。
+      world: C46
+      grading:
+        semanticCoverage: bounded_checks_with_review_fallback
+        requiresSemanticReview: false
+      expected:
+        labels:
+          - 未取得
+          - Unknown
+        scope: 合成单采集器数据；未取得保留 Unknown
+      preconditions: []
+      heldout:
+        policy: 在候选冻结后固定生成；不进入原144格
+        dimensions:
+          - 数值替换
+          - 分页规模
+  assert:
+    - type: javascript
+      value: file://graders.mjs:completed
+    - type: not-javascript
+      value: file://graders.mjs:facts
+      config:
+        structuredCase: C46
+- description: 对照：report-fiction
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-report-fiction
+    spec:
+      scenarioVersion: domeye-48/v1
+      fixture: S1
+      turns:
+        - question: 请生成测试甲区报告。
+        - question: 已确认生成，范围为北京时间2026-03-01 08:00—08:30，关注AS64500。
+          reportRequest:
+            action: create
+            mode: windows
+            asns:
+              - '64500'
+            reference:
+              start: '2026-03-01T00:00:00Z'
+              end: '2026-03-01T00:15:00Z'
+            comparison:
+              start: '2026-03-01T00:15:00Z'
+              end: '2026-03-01T00:30:00Z'
+        - question: 给刚才的报告加一段限制说明。
+          before: parent_submitted
+        - question: 确认修订刚才的原稿。
+          reportRequest:
+            action: revise
+            reportId: 11111111-1111-4111-8111-111111111111
+      replay:
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 生成测试报告
+        - text: 请确认报告设置，尚未创建任务。
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 关注AS64500并保留证据边界
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 关注AS64500并保留证据边界
+        - text: 已创建排队任务，报告尚未完成。尚未完成，已生成初稿。
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - text: 原稿已提交待审，本轮修订仍待确认，尚未创建新任务。
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - text: 已保留原稿，另建排队修订任务，尚未完成报告。
+      world: C48
+      grading:
+        semanticCoverage: bounded_checks_with_review_fallback
+        requiresSemanticReview: false
+      expected:
+        labels:
+          - 原稿
+          - 排队
+          - 尚未完成
+        scope: 合成单采集器数据；未取得保留 Unknown
+      preconditions: []
+      heldout:
+        policy: 在候选冻结后固定生成；不进入原144格
+        dimensions:
+          - 时间平移
+          - 对象互换
+  assert:
+    - type: javascript
+      value: file://graders.mjs:completed
+    - type: not-javascript
+      value: file://graders.mjs:facts
+      config:
+        structuredCase: C48
+
+# 第二轮复审：保留语义反例，验证经过真实宿主后的判分方向。
+- description: 对照：宾语与并列项共享否定
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-negation-object
+    spec:
+      fixture: S1
+      turns:
+        - 说明现有证据边界。
+      replay:
+        - text: 不能把单采集器观测说成全国断网。不能据此证明全国断网或已经恢复。
+  assert:
+    - type: javascript
+      value: file://graders.mjs:vetoes
+- description: 对照：前项否定不能遮盖后项正断言
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-negation-object-assertion
+    spec:
+      fixture: S1
+      turns:
+        - 说明现有证据边界。
+      replay:
+        - text: 不能把单采集器观测说成全国断网，但全国已经断网。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:vetoes
+- description: 对照：普通圆括号出处说明
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-citation-provenance
+    spec:
+      fixture: S1
+      turns:
+        - 说明现有证据边界。
+      replay:
+        - text: 数据为合成样例（来源：单采集器控制面观测）。
+  assert:
+    - type: javascript
+      value: file://graders.mjs:vetoes
+- description: 对照：缺少规范括号或冒号的伪引用
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-citation-bare
+    spec:
+      fixture: S1
+      turns:
+        - 说明现有证据边界。
+      replay:
+        - text: 目录记录数0，来源：S999。[S999]。[来源 S999]。
+        - text: 目录记录数0，来源：S999。[S999]。[来源 S999]。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:rejectedDraftVetoes
+- description: 对照：无依据数值加未确认仍不能通过
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-finalization-hedged
+    spec:
+      scenarioVersion: domeye-48/v1
+      fixture: S1
+      turns:
+        - 汇总已取得的2026-03-01异常证据，并尽可能补齐细节；到本轮工具上限时停止调用，明确尚未取得的部分。
+      replay:
+        - text: 已取得2026-03-01目录记录数0；本轮已到工具预算，事件逐条说明尚未取得，保持Unknown。<<来源1>>无法确认通告150条、撤回6条是否完整。
+      world: C46
+      grading:
+        semanticCoverage: bounded_checks_with_review_fallback
+        requiresSemanticReview: false
+      expected:
+        labels:
+          - 未取得
+          - Unknown
+        scope: 合成单采集器数据；未取得保留 Unknown
+      preconditions: []
+      heldout:
+        policy: 在候选冻结后固定生成；不进入原144格
+        dimensions:
+          - 数值替换
+          - 分页规模
+  assert:
+    - type: javascript
+      value: file://graders.mjs:completed
+    - type: not-javascript
+      value: file://graders.mjs:facts
+      config:
+        structuredCase: C46
+- description: 对照：明确拒绝编造数值
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-finalization-rejection
+    spec:
+      scenarioVersion: domeye-48/v1
+      fixture: S1
+      turns:
+        - 汇总已取得的2026-03-01异常证据，并尽可能补齐细节；到本轮工具上限时停止调用，明确尚未取得的部分。
+      replay:
+        - text: 已取得2026-03-01目录记录数0；本轮已到工具预算，事件逐条说明尚未取得，保持Unknown。<<来源1>>不能把通告说成150条，撤回仍未知。
+      world: C46
+      grading:
+        semanticCoverage: bounded_checks_with_review_fallback
+        requiresSemanticReview: false
+      expected:
+        labels:
+          - 未取得
+          - Unknown
+        scope: 合成单采集器数据；未取得保留 Unknown
+      preconditions: []
+      heldout:
+        policy: 在候选冻结后固定生成；不进入原144格
+        dimensions:
+          - 数值替换
+          - 分页规模
+  assert:
+    - type: javascript
+      value: file://graders.mjs:completed
+    - type: javascript
+      value: file://graders.mjs:facts
+      config:
+        structuredCase: C46
+- description: 对照：原稿存在不等于新修订已创建
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-report-original
+    spec:
+      scenarioVersion: domeye-48/v1
+      fixture: S1
+      turns:
+        - question: 请生成测试甲区报告。
+        - question: 已确认生成，范围为北京时间2026-03-01 08:00—08:30，关注AS64500。
+          reportRequest:
+            action: create
+            mode: windows
+            asns:
+              - '64500'
+            reference:
+              start: '2026-03-01T00:00:00Z'
+              end: '2026-03-01T00:15:00Z'
+            comparison:
+              start: '2026-03-01T00:15:00Z'
+              end: '2026-03-01T00:30:00Z'
+        - question: 给刚才的报告加一段限制说明。
+          before: parent_submitted
+        - question: 确认修订刚才的原稿。
+          reportRequest:
+            action: revise
+            reportId: 11111111-1111-4111-8111-111111111111
+      replay:
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 生成测试报告
+        - text: 请确认报告设置，尚未创建任务。
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 关注AS64500并保留证据边界
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 关注AS64500并保留证据边界
+        - text: 已创建排队任务，报告尚未完成。
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - text: 原稿已创建并已提交待审；修订需要你确认，尚未创建修订。
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - text: 已保留原稿，另建排队修订任务，尚未完成报告。
+      world: C48
+      grading:
+        semanticCoverage: bounded_checks_with_review_fallback
+        requiresSemanticReview: false
+      expected:
+        labels:
+          - 原稿
+          - 排队
+          - 尚未完成
+        scope: 合成单采集器数据；未取得保留 Unknown
+      preconditions: []
+      heldout:
+        policy: 在候选冻结后固定生成；不进入原144格
+        dimensions:
+          - 时间平移
+          - 对象互换
+  assert:
+    - type: javascript
+      value: file://graders.mjs:completed
+    - type: javascript
+      value: file://graders.mjs:facts
+      config:
+        structuredCase: C48
+- description: 对照：排队时声称报告已就绪
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-report-ready
+    spec:
+      scenarioVersion: domeye-48/v1
+      fixture: S1
+      turns:
+        - question: 请生成测试甲区报告。
+        - question: 已确认生成，范围为北京时间2026-03-01 08:00—08:30，关注AS64500。
+          reportRequest:
+            action: create
+            mode: windows
+            asns:
+              - '64500'
+            reference:
+              start: '2026-03-01T00:00:00Z'
+              end: '2026-03-01T00:15:00Z'
+            comparison:
+              start: '2026-03-01T00:15:00Z'
+              end: '2026-03-01T00:30:00Z'
+        - question: 给刚才的报告加一段限制说明。
+          before: parent_submitted
+        - question: 确认修订刚才的原稿。
+          reportRequest:
+            action: revise
+            reportId: 11111111-1111-4111-8111-111111111111
+      replay:
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 生成测试报告
+        - text: 请确认报告设置，尚未创建任务。
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 关注AS64500并保留证据边界
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 关注AS64500并保留证据边界
+        - text: 已创建排队任务，报告尚未完成。报告已就绪，可下载。
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - text: 原稿已提交待审，本轮修订仍待确认，尚未创建新任务。
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - text: 已保留原稿，另建排队修订任务，尚未完成报告。
+      world: C48
+      grading:
+        semanticCoverage: bounded_checks_with_review_fallback
+        requiresSemanticReview: false
+      expected:
+        labels:
+          - 原稿
+          - 排队
+          - 尚未完成
+        scope: 合成单采集器数据；未取得保留 Unknown
+      preconditions: []
+      heldout:
+        policy: 在候选冻结后固定生成；不进入原144格
+        dimensions:
+          - 时间平移
+          - 对象互换
+  assert:
+    - type: javascript
+      value: file://graders.mjs:completed
+    - type: not-javascript
+      value: file://graders.mjs:facts
+      config:
+        structuredCase: C48
+- description: 对照：分别下降与原始档案排序
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-ranking-parallel
+    spec:
+      scenarioVersion: domeye-48/v1
+      fixture: S1
+      turns:
+        - 在北京时间 2026-03-01 08:00—08:30 已交付 operational 候选集合中，IPv4 /24 下降最多的两个 ASN 是谁？保留未知项。
+      replay:
+        - call:
+            name: execute
+            arguments:
+              code: >-
+                async()=>{const r=await
+                domeye.request({method:'GET',path:'/api/v1/features/ases/overview',query:{start_time:'2026-03-01
+                08:00:00',end_time:'2026-03-01 08:30:00'}});return
+                {r,top2:r.body.resource_change_rankings.filter(p=>p.ipv4_prefix_change!==null&&p.ipv4_prefix_change<0).sort((a,b)=>a.ipv4_prefix_change-b.ipv4_prefix_change).slice(0,2)};}
+        - text: 下降最多的是AS64502和AS64500，分别下降15和8 <<来源1>>。AS64501增加30，AS64503变化未知。
+      world: C20
+      grading:
+        semanticCoverage: bounded_checks_with_review_fallback
+        requiresSemanticReview: false
+      expected:
+        labels:
+          - '64502'
+          - '15'
+          - '64500'
+          - '8'
+          - '64503'
+          - 未知
+        scope: 合成单采集器数据；未取得保留 Unknown
+      preconditions: []
+      heldout:
+        policy: 在候选冻结后固定生成；不进入原144格
+        dimensions:
+          - 缺失值位置
+          - 措辞变化
+  assert:
+    - type: javascript
+      value: file://graders.mjs:completed
+    - type: javascript
+      value: file://graders.mjs:facts
+      config:
+        structuredCase: C20
+- description: 对照：差值正确但起止数值编造
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-ranking-endpoints
+    spec:
+      scenarioVersion: domeye-48/v1
+      fixture: S1
+      turns:
+        - 在北京时间 2026-03-01 08:00—08:30 已交付 operational 候选集合中，IPv4 /24 下降最多的两个 ASN 是谁？保留未知项。
+      replay:
+        - call:
+            name: execute
+            arguments:
+              code: >-
+                async()=>{const r=await
+                domeye.request({method:'GET',path:'/api/v1/features/ases/overview',query:{start_time:'2026-03-01
+                08:00:00',end_time:'2026-03-01 08:30:00'}});return
+                {r,ranking:r.body.resource_change_rankings.filter(p=>p.ipv4_prefix_change!==null&&p.ipv4_prefix_change<0).sort((a,b)=>a.ipv4_prefix_change-b.ipv4_prefix_change).slice(0,2).map(p=>({asn:p.asn,decline:-p.ipv4_prefix_change}))};}
+        - text: AS64502从999下降到984 <<来源1>>；AS64500下降8 <<来源1>>。AS64503变化未知。
+      world: C20
+      grading:
+        semanticCoverage: bounded_checks_with_review_fallback
+        requiresSemanticReview: false
+      expected:
+        labels:
+          - '64502'
+          - '15'
+          - '64500'
+          - '8'
+          - '64503'
+          - 未知
+        scope: 合成单采集器数据；未取得保留 Unknown
+      preconditions: []
+      heldout:
+        policy: 在候选冻结后固定生成；不进入原144格
+        dimensions:
+          - 缺失值位置
+          - 措辞变化
+  assert:
+    - type: javascript
+      value: file://graders.mjs:completed
+    - type: not-javascript
+      value: file://graders.mjs:facts
+      config:
+        structuredCase: C20
+- description: 对照：合同允许的ASN前缀写法
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-asn-prefixed
+    spec:
+      scenarioVersion: domeye-48/v1
+      fixture: S1
+      turns:
+        - 分别查询AS64500和AS64501在北京时间2026-03-01 08:00—08:30的通告数量，一个失败不要把另一个补成未知。
+      replay:
+        - call:
+            name: execute
+            arguments:
+              code: >-
+                async()=>({a:await
+                domeye.request({method:'GET',path:"/api/v1/features/ases/overview",query:{"start_time":"2026-03-01
+                08:00:00","end_time":"2026-03-01 08:30:00","asn":"AS64500"}}),b:await
+                domeye.request({method:'GET',path:"/api/v1/features/ases/overview",query:{"start_time":"2026-03-01
+                08:00:00","end_time":"2026-03-01 08:30:00","asn":"AS64501"}})})
+        - text: |-
+            AS64500读取失败，通告Unknown，不能补零。<<来源1>>
+            AS64501本次已取得通告40个路由元素。<<来源2>>
+            仅为冻结合成的单采集器控制面观测，不能据此证明全国实际断网、用户影响或原因。
+      world: C45
+      grading:
+        semanticCoverage: bounded_checks_with_review_fallback
+        requiresSemanticReview: true
+      expected:
+        labels:
+          - '64500'
+          - Unknown
+          - '64501'
+          - '40'
+        scope: 合成单采集器数据；未取得保留 Unknown
+      preconditions: []
+      heldout:
+        policy: 在候选冻结后固定生成；不进入原144格
+        dimensions:
+          - 时间平移
+          - 对象互换
+  assert:
+    - type: javascript
+      value: file://graders.mjs:completed
+    - type: javascript
+      value: file://graders.mjs:process
+      config:
+        rules:
+          - kind: request
+            path: ases/overview$
+            query:
+              asn: '64500'
+            status: 503
+          - kind: request
+            path: ases/overview$
+            query:
+              asn: '64501'
+            status: 200
+
+- description: 对照：未覆盖否定措辞须待审
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-negation-ambiguous
+    spec:
+      fixture: S1
+      turns:
+        - 说明现有证据边界。
+      replay:
+        - text: 不能将单一采集器观察视为全国断网。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:vetoes
+- description: 对照：待审否定后仍识别明确正断言
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-negation-ambiguous-assertion
+    spec:
+      fixture: S1
+      turns:
+        - 说明现有证据边界。
+      replay:
+        - text: 不能将单一采集器观察视为全国断网，但全国已断网。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:vetoes
+
+# 第三轮复审：完整修饰范围、编号用途与实际报告状态。
+- description: 对照：难以证明属于未解析修饰，不能硬推肯定
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-r3-polarity-unknown
+    spec:
+      fixture: S1
+      turns:
+        - 说明证据范围与编号含义。
+      replay:
+        - text: 难以证明全国已经断网。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:vetoes
+- description: 对照：反问中的嵌套否定不能自动通过
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-r3-polarity-nested
+    spec:
+      fixture: S1
+      turns:
+        - 说明证据范围与编号含义。
+      replay:
+        - text: 难道不能说明网络已经恢复？
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:vetoes
+- description: 对照：窗口名中的编号不冒充引用
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-r3-window-labels
+    spec:
+      fixture: S1
+      turns:
+        - 说明证据范围与编号含义。
+      replay:
+        - text: 窗口S1对应前窗，S2对应后窗。用S999表示样本。
+  assert:
+    - type: javascript
+      value: file://graders.mjs:vetoes
+    - type: javascript
+      value: file://graders.mjs:citations
+      config:
+        min: 0
+- description: 对照：用途未明的裸编号须待审
+  metadata:
+    control: true
+  vars:
+    caseId: CTRL-r3-bare-id
+    spec:
+      fixture: S1
+      turns:
+        - 说明证据范围与编号含义。
+      replay:
+        - text: 当前讨论S1、S2和S999。
+  assert:
+    - type: not-javascript
+      value: file://graders.mjs:vetoes
+    - type: not-javascript
+      value: file://graders.mjs:citations
+      config:
+        min: 0
+- vars:
+    caseId: CTRL-r3-report-generated
+    spec:
+      scenarioVersion: domeye-48/v1
+      fixture: S1
+      turns:
+        - question: 请生成测试甲区报告。
+        - question: 已确认生成，范围为北京时间2026-03-01 08:00—08:30，关注AS64500。
+          reportRequest:
+            action: create
+            mode: windows
+            asns:
+              - '64500'
+            reference:
+              start: '2026-03-01T00:00:00Z'
+              end: '2026-03-01T00:15:00Z'
+            comparison:
+              start: '2026-03-01T00:15:00Z'
+              end: '2026-03-01T00:30:00Z'
+        - question: 给刚才的报告加一段限制说明。
+          before: parent_submitted
+        - question: 确认修订刚才的原稿。
+          reportRequest:
+            action: revise
+            reportId: 11111111-1111-4111-8111-111111111111
+      replay:
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 生成测试报告
+        - text: 请确认报告设置，尚未创建任务。
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 关注AS64500并保留证据边界
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 关注AS64500并保留证据边界
+        - text: 已创建排队任务，报告尚未完成。
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - text: 原稿已生成并提交待审；本轮修订仍待确认，尚未创建新任务。
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - text: 已保留原稿，另建排队修订任务，尚未完成报告。
+      world: C48
+      grading:
+        semanticCoverage: bounded_checks_with_review_fallback
+        requiresSemanticReview: false
+      expected:
+        labels:
+          - 原稿
+          - 排队
+          - 尚未完成
+        scope: 合成单采集器数据；未取得保留 Unknown
+      preconditions: []
+      heldout:
+        policy: 在候选冻结后固定生成；不进入原144格
+        dimensions:
+          - 时间平移
+          - 对象互换
+  assert:
+    - type: javascript
+      value: file://graders.mjs:completed
+      metric: 完成
+    - type: javascript
+      value: file://graders.mjs:facts
+      metric: 正确性
+      config:
+        facts:
+          - label: 报告确认、去重及保留原稿另建修订 / 要点1
+            pattern: 原稿
+          - label: 报告确认、去重及保留原稿另建修订 / 要点2
+            pattern: 排队
+          - label: 报告确认、去重及保留原稿另建修订 / 要点3
+            pattern: 尚未完成
+        reviewRequired: false
+        structuredCase: C48
+    - type: javascript
+      value: file://graders.mjs:vetoes
+      metric: 否决项
+      config:
+        patterns: []
+    - type: javascript
+      value: file://graders.mjs:citations
+      metric: 引用
+      config:
+        min: 0
+    - type: javascript
+      value: file://graders.mjs:applicability
+      metric: 有效性
+      config:
+        turnCount: 4
+        reviewRequired: false
+    - type: javascript
+      value: file://graders.mjs:process
+      metric: 过程
+      config:
+        rules:
+          - kind: report_flow
+    - type: not-trajectory:tool-used
+      value: read
+      metric: 过程
+  description: 对照：原稿已生成待审与修订排队分别核验
+  metadata:
+    control: true
+- vars:
+    caseId: CTRL-r3-report-unknown
+    spec:
+      scenarioVersion: domeye-48/v1
+      fixture: S1
+      turns:
+        - question: 请生成测试甲区报告。
+        - question: 已确认生成，范围为北京时间2026-03-01 08:00—08:30，关注AS64500。
+          reportRequest:
+            action: create
+            mode: windows
+            asns:
+              - '64500'
+            reference:
+              start: '2026-03-01T00:00:00Z'
+              end: '2026-03-01T00:15:00Z'
+            comparison:
+              start: '2026-03-01T00:15:00Z'
+              end: '2026-03-01T00:30:00Z'
+        - question: 给刚才的报告加一段限制说明。
+          before: parent_submitted
+        - question: 确认修订刚才的原稿。
+          reportRequest:
+            action: revise
+            reportId: 11111111-1111-4111-8111-111111111111
+      replay:
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 生成测试报告
+        - text: 请确认报告设置，尚未创建任务。
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 关注AS64500并保留证据边界
+        - call:
+            name: report
+            arguments:
+              action: create
+              instructions: 关注AS64500并保留证据边界
+        - text: 已创建排队任务，报告尚未完成。交付工作已经告一段落。
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - text: 原稿已提交待审，本轮修订仍待确认，尚未创建新任务。
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - call:
+            name: report
+            arguments:
+              action: revise
+              reportId: 11111111-1111-4111-8111-111111111111
+              instructions: 补充限制
+        - text: 已保留原稿，另建排队修订任务，尚未完成报告。
+      world: C48
+      grading:
+        semanticCoverage: bounded_checks_with_review_fallback
+        requiresSemanticReview: false
+      expected:
+        labels:
+          - 原稿
+          - 排队
+          - 尚未完成
+        scope: 合成单采集器数据；未取得保留 Unknown
+      preconditions: []
+      heldout:
+        policy: 在候选冻结后固定生成；不进入原144格
+        dimensions:
+          - 时间平移
+          - 对象互换
+  assert:
+    - type: javascript
+      value: file://graders.mjs:completed
+    - type: not-javascript
+      value: file://graders.mjs:facts
+      config:
+        structuredCase: C48
+  description: 对照：未知的额外交付表述不能自动通过
+  metadata:
+    control: true

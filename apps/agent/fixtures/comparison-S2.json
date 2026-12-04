@@ -1,0 +1,213 @@
+{
+  "query": {
+    "country": "测试甲区",
+    "reference": {
+      "start": "2026-03-01T08:02:00+08:00",
+      "end_exclusive": "2026-03-01T08:14:00+08:00",
+      "seconds": 720,
+      "coverage": {
+        "state": "complete",
+        "intervals": [
+          {
+            "start": "2026-03-01T08:02:00+08:00",
+            "end_exclusive": "2026-03-01T08:14:00+08:00"
+          }
+        ]
+      }
+    },
+    "current": {
+      "start": "2026-03-01T08:17:00+08:00",
+      "end_exclusive": "2026-03-01T08:29:00+08:00",
+      "seconds": 720,
+      "coverage": {
+        "state": "complete",
+        "intervals": [
+          {
+            "start": "2026-03-01T08:17:00+08:00",
+            "end_exclusive": "2026-03-01T08:29:00+08:00"
+          }
+        ]
+      }
+    },
+    "timezone": "Asia/Shanghai"
+  },
+  "metadata": {
+    "interpretation_version": "country-window-comparison/v1",
+    "version": "delivery_78cd01b80a26bdbdf7ec506fc756e8652e128401de2174fa1a94e0c9e0bbc1a0",
+    "collector_id": "synthetic-collector",
+    "scope": "country_statistics",
+    "recovery_assessment": "not_assessed"
+  },
+  "metrics": {
+    "announce": {
+      "measurement": "accepted_announce_elements",
+      "population": "country_feature_records",
+      "unit": "accepted_route_element",
+      "statistic": "window_total",
+      "reference": {
+        "value": null,
+        "known_window_sum": 20,
+        "source_intervals": [
+          {
+            "start": "2026-03-01T08:05:00+08:00",
+            "end_exclusive": "2026-03-01T08:10:00+08:00"
+          }
+        ]
+      },
+      "current": {
+        "value": null,
+        "known_window_sum": 50,
+        "source_intervals": [
+          {
+            "start": "2026-03-01T08:20:00+08:00",
+            "end_exclusive": "2026-03-01T08:25:00+08:00"
+          }
+        ]
+      },
+      "comparison": {
+        "state": "not_comparable",
+        "reasons": [
+          "reference_total_unknown",
+          "current_total_unknown"
+        ],
+        "delta": null,
+        "percent_of_reference": null
+      }
+    },
+    "withdraw": {
+      "measurement": "accepted_withdraw_elements",
+      "population": "country_feature_records",
+      "unit": "accepted_route_element",
+      "statistic": "window_total",
+      "reference": {
+        "value": null,
+        "known_window_sum": 0,
+        "source_intervals": [
+          {
+            "start": "2026-03-01T08:05:00+08:00",
+            "end_exclusive": "2026-03-01T08:10:00+08:00"
+          }
+        ]
+      },
+      "current": {
+        "value": null,
+        "known_window_sum": 2,
+        "source_intervals": [
+          {
+            "start": "2026-03-01T08:20:00+08:00",
+            "end_exclusive": "2026-03-01T08:25:00+08:00"
+          }
+        ]
+      },
+      "comparison": {
+        "state": "not_comparable",
+        "reasons": [
+          "reference_total_unknown",
+          "current_total_unknown"
+        ],
+        "delta": null,
+        "percent_of_reference": null
+      }
+    },
+    "ipv4_prefixes": {
+      "measurement": "ipv4_24_union_blocks",
+      "population": "country_feature_records",
+      "unit": "ipv4_24_covered_block",
+      "statistic": "last_sample",
+      "reference": {
+        "value": 102,
+        "at": "2026-03-01T08:10:00+08:00"
+      },
+      "current": {
+        "value": 105,
+        "at": "2026-03-01T08:25:00+08:00"
+      },
+      "comparison": {
+        "state": "comparable",
+        "reasons": [],
+        "delta": 3,
+        "percent_of_reference": 2.9411764705882355
+      }
+    },
+    "ipv6_prefixes": {
+      "measurement": "ipv6_48_union_blocks",
+      "population": "country_feature_records",
+      "unit": "ipv6_48_covered_block",
+      "statistic": "last_sample",
+      "reference": {
+        "value": 12,
+        "at": "2026-03-01T08:10:00+08:00"
+      },
+      "current": {
+        "value": 15,
+        "at": "2026-03-01T08:25:00+08:00"
+      },
+      "comparison": {
+        "state": "comparable",
+        "reasons": [],
+        "delta": 3,
+        "percent_of_reference": 25.0
+      }
+    },
+    "ipv4_addresses": {
+      "measurement": "ipv4_24_union_blocks_x256",
+      "population": "country_feature_records",
+      "unit": "ipv4_address",
+      "statistic": "last_sample",
+      "reference": {
+        "value": 26112,
+        "at": "2026-03-01T08:10:00+08:00"
+      },
+      "current": {
+        "value": 26880,
+        "at": "2026-03-01T08:25:00+08:00"
+      },
+      "comparison": {
+        "state": "comparable",
+        "reasons": [],
+        "delta": 768,
+        "percent_of_reference": 2.9411764705882355
+      }
+    },
+    "as_outage": {
+      "measurement": "concurrent_outage_objects",
+      "population": "detected_asns",
+      "unit": "asn",
+      "statistic": "last_sample",
+      "reference": {
+        "value": 2,
+        "at": "2026-03-01T08:11:00+08:00"
+      },
+      "current": {
+        "value": 2,
+        "at": "2026-03-01T08:26:00+08:00"
+      },
+      "comparison": {
+        "state": "comparable",
+        "reasons": [],
+        "delta": 0,
+        "percent_of_reference": 0.0
+      }
+    },
+    "prefix_outage": {
+      "measurement": "concurrent_outage_objects",
+      "population": "coarse_routing_prefixes",
+      "unit": "prefix",
+      "statistic": "last_sample",
+      "reference": {
+        "value": 2,
+        "at": "2026-03-01T08:11:00+08:00"
+      },
+      "current": {
+        "value": 2,
+        "at": "2026-03-01T08:26:00+08:00"
+      },
+      "comparison": {
+        "state": "comparable",
+        "reasons": [],
+        "delta": 0,
+        "percent_of_reference": 0.0
+      }
+    }
+  }
+}

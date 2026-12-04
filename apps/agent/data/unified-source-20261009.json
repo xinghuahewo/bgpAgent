@@ -1,0 +1,11 @@
+{
+  "说明": "只读核对主业务正在使用的发布目录后导出合同；运行时交付版本仍逐轮发现，不将此目录日期或合同摘要当作数据版本。",
+  "source_directory": "/home/bgpdata/domeyenew/releases/country-quality-20261004b",
+  "source_commit": null,
+  "source_commit_note": "发布目录不含 Git 元数据，提交身份 Unknown。",
+  "api_base_url": "http://127.0.0.1:28473",
+  "contract_sha256": "67c3c6c816506b7d67bea2342b26666232520ed35be1be29a1b2cabda9af4b4a",
+  "query_spec_sha256": "9eda0855a7a162063ee8ff2056cc2cda710205e022d79c21e97e52dc1405e12e",
+  "query_spec_note": "只展开 servers=/api/v1 到路径；已含 /api/ 的路径保持原样，正文与本地引用保持不变。",
+  "verified_at": "2026-10-09"
+}

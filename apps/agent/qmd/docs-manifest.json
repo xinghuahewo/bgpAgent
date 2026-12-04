@@ -1,0 +1,100 @@
+{
+  "sourceCommit": "236bb0b6428360573db316a0780c7f55313c5290",
+  "files": [
+    {
+      "path": "CONTEXT.md",
+      "sha256": "87a0da952b499291d32dd037f5e2787fcbe675de37c62473ba95c5e991295544",
+      "lines": 74
+    },
+    {
+      "path": "docs/usage/README.md",
+      "sha256": "75ea878a71a8fe1378306986c4961bd175bc0c86cdba53c83803a9007528465f",
+      "lines": 46
+    },
+    {
+      "path": "docs/usage/api/read-api.md",
+      "sha256": "23cca7ef94e949fad49ecef8fe97b98eaa5449cc75e6f83570c48be24a3c3916",
+      "lines": 160
+    },
+    {
+      "path": "docs/usage/concepts.md",
+      "sha256": "60689255da3faaf6fa34d4f1b23f421d47f17f514660fcbdcfaeaf109b2e15dd",
+      "lines": 43
+    },
+    {
+      "path": "docs/usage/guides/compare-and-rank.md",
+      "sha256": "c3a6787d2cd05f9e014e2d3fe7bca69a36f31d0e57360a560d17f8dcb2020d83",
+      "lines": 43
+    },
+    {
+      "path": "docs/usage/guides/event-analysis.md",
+      "sha256": "e5866bbdfd8ab8e1d9c4675e22b82137272736b94d91ceff7248473afa063e88",
+      "lines": 64
+    },
+    {
+      "path": "docs/usage/guides/query-data.md",
+      "sha256": "b0bc7701d8ff73c1c14bef938062b68827b766e3729c8a26c443a919a693511f",
+      "lines": 42
+    },
+    {
+      "path": "docs/usage/metrics/README.md",
+      "sha256": "11825c21cec9168566fbeccbf9d5a06606c82f663966c6ae5fedb22d417d2cf9",
+      "lines": 28
+    },
+    {
+      "path": "docs/usage/metrics/activity.md",
+      "sha256": "de86d631d6a69b45cfcbccc099e2b1e806ef84a191a36315d7feef8dc71198a8",
+      "lines": 45
+    },
+    {
+      "path": "docs/usage/metrics/country-calculation.md",
+      "sha256": "e8f99433d9d1a5e488574c000f83c425e05df2d5466bb28ddaad7d7bd4d6115d",
+      "lines": 63
+    },
+    {
+      "path": "docs/usage/metrics/country-published.md",
+      "sha256": "a828d01a90160a5814216638724921485182fe3c4fef5a41bc21fb88789dc3d6",
+      "lines": 56
+    },
+    {
+      "path": "docs/usage/metrics/country-samples.md",
+      "sha256": "411b6c0d7010e0b10d8198d645e30d88a4c70175841e1776adb37e96c15a2294",
+      "lines": 43
+    },
+    {
+      "path": "docs/usage/metrics/events.md",
+      "sha256": "4b9d501b057c774ad790f9fd79925e349ae3b3946a13e41a4732b1ceeeb3caee",
+      "lines": 97
+    },
+    {
+      "path": "docs/usage/metrics/observations.md",
+      "sha256": "e89549de1a087c88e495da362438752016564d2928a5f09a5dbeaf35212efe10",
+      "lines": 32
+    },
+    {
+      "path": "docs/usage/metrics/resources.md",
+      "sha256": "cadf4b7da65aa3ef19f4ceb47d65761e8282c0745ec50017a314dd825c8b28aa",
+      "lines": 68
+    },
+    {
+      "path": "docs/usage/metrics/snapshots.md",
+      "sha256": "70d2e5e5dcb171673e63fef91dacf4f769ae9da6953f6a84c44de67ead74baec",
+      "lines": 43
+    },
+    {
+      "path": "docs/usage/metrics/trends.md",
+      "sha256": "f27c43dfd0ef391e9d4b7927dbf64a097dda4165a4224f76d839ca300fa7e005",
+      "lines": 60
+    },
+    {
+      "path": "docs/usage/rules/result-states.md",
+      "sha256": "14c1154b5e0933663fc5a45405b2c267c681533eb402592a44f64d4fdf7a1a3a",
+      "lines": 50
+    },
+    {
+      "path": "docs/usage/rules/time-and-aggregation.md",
+      "sha256": "0dd0409370ca457c4948d54a5d9fa70c28c349325179286935cd728378624531",
+      "lines": 68
+    }
+  ]
+}

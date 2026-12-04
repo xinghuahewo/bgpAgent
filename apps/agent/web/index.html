@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>智能体 · BGPAgent</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/reports.css">
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/reports.js"></script>
+</head>
+<body>
+  <header id="platform-header" class="platform-header">
+    <a id="data-platform-link" class="brand" href="/" aria-label="BGPAgent 系统概览"><span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3 2 5 2.5 8 3v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6c3-.5 5-1 8-3Z"/><path d="m8 12 3 3 5-6"/></svg></span><strong>BGPAgent</strong></a>
+    <span class="platform-product">路由监测系统</span>
+    <a id="platform-ases" class="platform-search" href="/ases"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>搜索 ASN、IP 前缀...<span>↵</span></a>
+    <div class="platform-tools"><details class="platform-notifications"><summary aria-label="通知"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></summary><div class="platform-dropdown"><strong>消息通知</strong><p>暂无新通知</p><a id="platform-events" href="/events">查看路由异常 ↗</a></div></details><details class="platform-account"><summary><span class="platform-avatar">ZP</span><span>管理员</span><span class="account-chevron">⌄</span></summary><div class="platform-dropdown"><strong>管理员<small>系统管理员</small></strong><a id="platform-account-link" href="/settings?tab=account">账户管理</a><a id="platform-settings-link" href="/settings">系统设置</a></div></details></div>
+  </header>
+  <div id="app-shell" class="app-shell">
+    <button id="history-backdrop" class="history-backdrop" type="button" tabindex="-1" aria-label="关闭会话记录" aria-hidden="true" hidden></button>
+    <aside id="history-sidebar" class="sidebar" aria-labelledby="history-title">
+      <nav class="workspace-switch" aria-label="工作区"><a id="platform-home" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>监控视图</a><a class="active" href="/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>智能体</a></nav>
+      <div class="sidebar-heading"><h2 id="history-title">会话</h2><button id="history-close" class="icon-button" type="button" aria-label="关闭会话记录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg></button></div>
+      <button id="new-session" class="new-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg> 新建对话</button>
+      <div class="history-heading"><h3>会话记录 <span id="history-count">—</span></h3><button id="refresh-history" class="icon-button" type="button" aria-label="刷新会话记录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6.1 6.1A8 8 0 0 1 20 12M4 12a8 8 0 0 0 13.9 5.9"/></svg></button></div>
+      <label class="history-search-wrap" for="history-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span class="sr-only">搜索会话</span><input id="history-search" class="history-search" type="search" maxlength="200" placeholder="搜索会话..." autocomplete="off"></label>
+      <button id="current-session" class="current-button" type="button">回到当前会话 <span>可继续</span></button>
+      <nav id="history" aria-label="历史会话"></nav>
+      <a id="sidebar-monitor-link" class="sidebar-return" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>返回监控视图<span aria-hidden="true">›</span></a><div class="sidebar-note"><span id="connection" class="connection" role="status">正在连接</span><span>v2.0</span></div>
+    </aside>
+  <main id="chat-main">
+    <header class="topbar chat-topbar"><button id="history-toggle" class="icon-button" type="button" aria-label="收起会话记录" title="会话记录" aria-controls="history-sidebar" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg></button><div class="session-heading"><h1>智能体</h1><span id="session-title" class="assistant-label">新建分析会话</span><p id="session-dataset" class="session-dataset sr-only"></p></div><button id="new-session-top" class="header-new" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新建对话</button><button id="report-panel-toggle" class="report-panel-toggle icon-button" type="button" aria-label="收起报告栏" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16m-8-11 3 3-3 3"/></svg></button><a class="report-library-toggle icon-button" href="#report-library" aria-label="查看分析报告"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16m-8-11 3 3-3 3"/></svg></a></header>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <section id="reading-pane" class="reading-pane" aria-label="会话内容">
+      <div id="empty" class="empty-state"><section class="starter-panel" aria-label="热点问题"><header><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3c1 5-3 5-2 9 1-2 3-2 4-5 3 3 5 6 3 10-2 5-10 5-12 0-2-5 2-8 3-10 0 3 1 4 2 4-1-4 1-6 2-8Z"/></svg>热点问题</h3><span>你可能想问</span></header><div class="starter-actions"><button id="starter-anomalies" type="button"><span class="starter-number" aria-hidden="true">1</span><span>今日国内有哪些高风险路由异常？</span></button><button id="starter-outages" type="button"><span class="starter-number" aria-hidden="true">2</span><span>全球哪些国家或 AS 出现了中断？</span></button><button id="starter-hijacks" type="button"><span class="starter-number" aria-hidden="true">3</span><span>有哪些前缀、子前缀或路径劫持？</span></button><button id="starter-leaks" type="button"><span class="starter-number" aria-hidden="true">4</span><span>路由泄露影响了哪些前缀和 AS？</span></button><button id="starter-asn" type="button"><span class="starter-number" aria-hidden="true">5</span><span>如何查询一个 IP 前缀或 AS？</span></button><button id="starter-rpki" type="button"><span class="starter-number" aria-hidden="true">6</span><span>哪些前缀的 RPKI 授权异常？</span></button><button id="starter-updates" type="button"><span class="starter-number" aria-hidden="true">7</span><span>路由更新和回撤报文有异常吗？</span></button><button id="starter-resource" type="button"><span class="starter-number" aria-hidden="true">8</span><span>今日国家路由资源情况如何？</span></button><button id="starter-rankings" type="button"><span class="starter-number" aria-hidden="true">9</span><span>全球 AS 规模和国家排名如何？</span></button><button id="starter-border" type="button"><span class="starter-number" aria-hidden="true">10</span><span>国家边界和跨境邻接有哪些变化？</span></button></div></section></div>
+      <div id="messages" class="messages" role="log" aria-label="问答记录"></div>
+    </section>
+    <footer class="composer-area">
+      <div id="report-task" class="report-task" role="status" hidden><span id="report-task-label"></span><button id="open-report-task" type="button">查看报告</button></div>
+      <div id="read-only" class="read-only" hidden><span>这份记录暂时只能阅读</span><button id="back-current" type="button">回到当前会话 →</button></div>
+      <form id="composer" class="composer" novalidate>
+        <label class="sr-only" for="question">输入问题</label>
+        <div id="command-menu" class="command-menu" role="listbox" aria-label="命令与技能" hidden></div>
+        <!-- 中文伪代码：报告模式复用当前输入框；设置默认收起，确认发送才创建任务。 -->
+        <div id="report-mode-bar" class="report-mode-bar" hidden><span class="report-mode-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5ZM14 3v5h5M9 12h6M9 16h6" /></svg><span id="report-mode-label">图文报告</span><button id="exit-report-mode" type="button" aria-label="退出报告模式，保留输入内容">×</button></span><span id="report-context-label">沿用当前对话</span></div>
+        <div id="pending-attachments" class="attachment-list" aria-label="待发送附件"></div>
+        <textarea id="question" rows="2" maxlength="4000" placeholder="输入分析问题、IP 前缀、ASN 或事件编号" aria-controls="command-menu" aria-autocomplete="list"></textarea>
+        <div id="report-composer-settings" hidden>
+          <p id="report-run-hint" class="report-run-hint">确认后开始生成 · 可随时停止</p>
+          <div id="service-unavailable" class="service-message" role="status" hidden></div><button id="retry-report-config" class="tool-button report-retry" type="button" hidden>重新连接报告服务</button>
+          <div id="active-report-note" class="active-report-note" role="status" hidden><span id="active-report-text"></span><button id="view-active-report" type="button">查看进度</button></div>
+          <details id="report-settings" class="report-settings"><summary>报告设置</summary>
+            <fieldset id="report-fields" disabled><legend class="sr-only">报告设置</legend>
+              <div id="report-scope-settings" class="report-scope-settings">
+                <div class="report-settings-row">
+                  <label>时间范围<select id="report-mode" aria-label="报告时间范围"><option value="context">沿用当前对话</option><option value="full">全期观察</option><option value="windows">指定两个窗口</option></select></label>
+                  <label>重点网络<select id="report-network-mode" aria-label="报告重点网络"><option value="context">沿用分析对象</option><option value="country">仅国家观测</option><option value="selected">选择重点网络</option></select></label>
+                </div>
+                <div id="window-fields" class="window-fields" hidden><p class="field-hint">以下时间使用 UTC；窗口按 [开始, 结束) 解释。</p>
+                  <fieldset class="window-group"><legend>参照窗口</legend><label>开始<input id="reference-start" type="datetime-local" step="60"></label><label>结束<input id="reference-end" type="datetime-local" step="60"></label></fieldset>
+                  <fieldset class="window-group"><legend>比较窗口</legend><label>开始<input id="comparison-start" type="datetime-local" step="60"></label><label>结束<input id="comparison-end" type="datetime-local" step="60"></label></fieldset>
+                </div>
+                <div id="network-fields" hidden><div class="field-heading"><span id="network-requirement">最多选择 8 个</span><span id="network-count">已选 0 个</span></div><p id="network-hint" class="field-hint"></p><label class="sr-only" for="network-search">搜索重点网络</label><input id="network-search" class="network-search" type="search" placeholder="搜索 AS 编号或机构名称" aria-controls="network-options"><div id="network-options" class="network-options" role="group" aria-label="选择重点网络"></div><p id="network-search-empty" class="field-hint" hidden>没有匹配的网络。</p></div>
+                <p id="data-scope" class="data-scope">正在确认可用范围…</p>
+              </div>
+              <p id="run-limit-summary" class="field-hint"></p>
+            </fieldset>
+          </details>
+        </div>
+        <div class="composer-bottom"><span class="composer-source"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 4 16 4 16 0V5M4 12v7c0 4 16 4 16 0v-7"/></svg><span>路由监测数据</span></span><details id="composer-options" class="composer-options"><summary class="icon-button" aria-label="会话工具" title="附件、技能与报告"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></summary><div class="composer-options-menu"><div class="composer-tools"><button id="attach" class="tool-button" type="button" title="添加 PDF、Markdown、TXT、CSV 或 JSON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 12 7-7a4 4 0 0 1 6 6L11 21a6 6 0 0 1-8-8L13 3m-6 12 9-9" /></svg><span>附件</span></button><button id="skills-toggle" class="tool-button" type="button" aria-controls="command-menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 4-4 16M6 8l-4 4 4 4m12-8 4 4-4 4" /></svg>技能</button><button id="compose-report" class="tool-button report-compose" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5ZM14 3v5h5M9 12h6M9 16h6" /></svg>图文报告</button><input id="attachment-file" type="file" accept=".pdf,.md,.txt,.csv,.json" multiple hidden></div><span id="qwen-placeholder" class="model-placeholder">Qwen3.8-27B</span><span id="report-author" class="report-author" hidden>报告作者 · DeepSeek V4.1 Flash</span></div></details><label class="sr-only" for="model">当前会话的模型</label><select id="model" class="composer-model" aria-label="当前会话的模型" title="切换后从下一条回答开始生效"></select><p id="composer-hint" class="composer-hint">Enter 发送 · Shift + Enter 换行</p><button id="stop" class="stop-button" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1" /></svg>停止</button><button id="send" class="send-button" type="submit" aria-label="发送问题" title="发送问题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg><span id="send-label">发送</span></button></div>
+      </form>
+    </footer>
+  </main>
+  <aside id="report-library" class="report-library" aria-labelledby="report-library-title" tabindex="-1">
+    <header class="report-library-header"><h2 id="report-library-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5ZM14 3v5h5M9 12h6M9 16h6"/></svg>分析报告</h2><a id="close-report-library" class="report-library-close icon-button" href="#chat-main" aria-label="收起报告栏"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16m-8-11 3 3-3 3"/></svg></a></header>
+    <div class="report-library-tab" aria-label="报告类型"><button id="report-category-routing" type="button" aria-pressed="true">路由异常报告</button><button id="report-category-scheduled" type="button" aria-pressed="false">定时数据报告</button></div>
+    <div class="report-library-controls"><div class="report-library-summary"><h3 id="report-category-title">路由异常报告</h3><span id="report-history-total" class="report-total">—</span><details class="report-search-toggle"><summary class="icon-button" aria-label="搜索报告"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></summary><label class="report-library-search"><input id="report-history-search" type="search" placeholder="搜索报告、ASN" aria-label="搜索分析报告"></label></details><button id="refresh-reports" class="report-refresh icon-button" type="button" aria-label="刷新报告记录"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6.1 6.1A8 8 0 0 1 20 12M4 12a8 8 0 0 0 13.9 5.9"/></svg></button></div><p class="report-library-subtitle">按报告归档</p><div class="report-library-filters" aria-label="报告状态"><button id="report-filter-all" type="button" aria-pressed="true">全部 <span id="report-count-all">—</span></button><button id="report-filter-active" type="button" aria-pressed="false">生成中 <span id="report-count-active">—</span></button><button id="report-filter-released" type="button" aria-pressed="false">已完成 <span id="report-count-released">—</span></button><button id="report-filter-attention" type="button" aria-pressed="false">待处理 <span id="report-count-attention">—</span></button></div></div>
+    <nav id="report-history" aria-label="历史报告"></nav>
+    <footer><span class="report-footer-dot"></span>报告中心</footer>
+  </aside>
+  <!-- 中文伪代码：桌面在对话旁阅读；手机以可关闭面板阅读。生成设置只留在聊天输入框。 -->
+  <aside id="report-dialog" class="report-reader" aria-labelledby="page-title" tabindex="-1" hidden>
+    <header class="report-reader-header"><div class="reader-heading"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5ZM14 3v5h5M9 12h6M9 16h6"/></svg><h2 id="page-title">报告阅读</h2><span id="reader-context" class="assistant-label"></span></div><button id="reader-new-session" class="header-new" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新建对话</button><button id="reader-panel-toggle" class="report-panel-toggle icon-button" type="button" aria-label="收起报告栏" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16m-8-11 3 3-3 3"/></svg></button><a class="report-library-toggle icon-button" href="#report-library" aria-label="查看分析报告"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16m-8-11 3 3-3 3"/></svg></a></header>
+    <div class="report-reader-toolbar"><button id="close-reports" class="reader-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7M3 12h18"/></svg>返回</button><div class="report-reader-tools"><a id="reader-download" class="tool-button" hidden download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>下载报告</a><button id="revise-open-report" class="tool-button" type="button" disabled>修改报告</button><button id="report-evidence" class="tool-button" type="button">审阅与依据</button></div></div>
+    <div id="report-notice" class="notice" role="alert" hidden></div>
+    <div id="report-reader-content" class="report-reader-content">
+      <p id="reader-empty" class="preview-empty">从对话中的报告卡片打开预览，也可以查看历史报告。</p>
+      <section id="report-detail" class="report-detail" aria-labelledby="detail-title" hidden>
+        <div class="detail-heading"><div><p id="detail-mode" class="eyebrow"></p><h3 id="detail-title"></h3></div><span id="detail-state" class="state-badge"></span></div>
+        <div id="job-progress" class="job-progress" role="status"><span id="job-summary"></span><button id="cancel-report" class="quiet-button" type="button" hidden>停止生成</button></div>
+        <section class="preview-panel" aria-label="报告正文"><div class="preview-toolbar"><p id="preview-note" class="field-hint"></p></div><p id="preview-empty" class="preview-empty">报告尚未提交。</p><iframe id="report-preview" title="事件报告图文预览" sandbox="allow-same-origin" referrerpolicy="no-referrer" hidden></iframe><p id="preview-error" class="preview-error" role="status" hidden></p></section>
+        <details id="report-evidence-panel" class="report-evidence-panel"><summary>审阅与依据</summary>
+          <p id="detail-time" class="field-hint"></p><p id="page-subtitle" class="field-hint"></p>
+          <dl class="job-facts"><div><dt>模型调用</dt><dd id="job-calls"></dd></div><div><dt>参考费用</dt><dd id="job-cost"></dd></div><div><dt>修正轮次</dt><dd id="job-round"></dd></div></dl><p id="usage-note" class="field-hint"></p>
+          <section id="review-panel" class="review-panel" aria-labelledby="review-heading"><h4 id="review-heading">审阅结果</h4><p id="review-meta" class="field-hint"></p><p id="review-summary"></p><div id="review-findings"></div><div id="correction-actions" class="correction-actions" hidden><p id="correction-hint" class="field-hint"></p><button id="correct-report" class="primary-button" type="button">按审阅意见修正 →</button></div></section>
+          <div id="report-downloads" class="download-links" hidden></div><div id="report-figures" class="report-figures" hidden><h4>报告图件</h4><div id="figure-links" class="figure-links"></div></div>
+        </details>
+      </section>
+    </div>
+  </aside>
+  </div>
+  <dialog id="edit-dialog" class="detail-dialog" aria-labelledby="edit-title">
+    <form id="edit-form"><div class="dialog-heading"><h2 id="edit-title">编辑问题，创建分支</h2><button id="edit-cancel" type="button" aria-label="取消编辑">×</button></div>
+      <p class="dialog-note">将从这条问题之前接着聊。原问题及后续回答保留在原会话。</p>
+      <label class="sr-only" for="edit-question">编辑后的问题</label><textarea id="edit-question" rows="6" maxlength="4000" required></textarea>
+      <div id="edit-attachments" class="attachment-list"></div><p id="edit-error" class="dialog-error" role="alert"></p>
+      <button id="edit-send" class="send-button" type="submit">创建分支并发送</button>
+    </form>
+  </dialog>
+  <dialog id="source-dialog" class="detail-dialog source-dialog" aria-labelledby="source-title">
+    <div class="dialog-heading"><h2 id="source-title">回答依据</h2><button id="source-close" type="button" aria-label="关闭依据">×</button></div>
+    <p id="source-meta" class="dialog-note"></p><pre id="source-text" tabindex="0"></pre>
+  </dialog>
+</body>
+</html>

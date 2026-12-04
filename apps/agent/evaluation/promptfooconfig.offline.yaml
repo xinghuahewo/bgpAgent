@@ -1,0 +1,25 @@
+# 离线评测：回放固定模型响应，经真实 Agent、工具、请求记录与冻结数据服务运行；零费用、无外部网络。
+# 用途是保护评测链路与判分器本身（研发门禁），不代表真实模型的回答质量。由 run-eval.mjs --mode offline 调用。
+description: Domeye 问数 Agent 离线评测
+prompts:
+  - '{{caseId}}'
+providers:
+  - id: file://provider.mjs
+    label: 离线回放
+    config:
+      mode: offline
+      # 回放脚本按 DeepSeek Responses 格式编写，不调用模型；模型名只决定会话登记与诊断记录中的标识。
+      model: deepseek-flash
+      otlpEndpoint: http://127.0.0.1:14318/v1/traces
+# Trace：promptfoo 在本机 127.0.0.1:14318 启动 OTLP/HTTP 接收端（避开常用的 4318）。
+# 用例进程把每轮的模型与工具调用以 span 发到这里；详情面板可看时间线，也可写 trajectory 断言。
+tracing:
+  enabled: true
+  otlp:
+    http:
+      enabled: true
+      host: 127.0.0.1
+      port: 14318
+tests:
+  - file://cases.yaml
+  - file://controls.yaml

@@ -1,0 +1,26 @@
+{
+  "description": "合成 AS 中断记录：测试甲区北京时间 2026-03-01 08:00—08:30 内 3 条（交付只覆盖该半小时）；ASN 取 RFC 5398 文档号段，前缀取文档与基准测试地址。字段按 completed-file 交付的 anomaly-record 结构生成，时间以本地时间登记、响应中转换为 UTC。",
+  "country": "测试甲区",
+  "source": "r",
+  "data_end_exclusive": "2026-03-01T00:30:00Z",
+  "records": [
+    {
+      "asn": "64500", "outage_id": "7101", "s_time": "2026-03-01 08:03:00", "e_time": "2026-03-01 08:21:00", "duration": "00:18:00",
+      "outage_level": "high", "event_info": "AS64500 EXAMPLE-NET-A",
+      "outage_prefixes": ["192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24"],
+      "max_outage_prefix_num": 3, "total_prefix_num": 12, "max_outage_prefix_ratio": 0.25
+    },
+    {
+      "asn": "64501", "outage_id": "7102", "s_time": "2026-03-01 08:10:00", "e_time": null, "duration": null,
+      "outage_level": "middle", "event_info": null,
+      "outage_prefixes": ["198.18.0.0/24"],
+      "max_outage_prefix_num": 1, "total_prefix_num": 1, "max_outage_prefix_ratio": 1.0
+    },
+    {
+      "asn": "64502", "outage_id": "7103", "s_time": "2026-03-01 08:24:00", "e_time": "2026-03-01 08:27:00", "duration": "00:03:00",
+      "outage_level": "low", "event_info": "AS64502 EXAMPLE-NET-C",
+      "outage_prefixes": ["2001:db8:100::/48"],
+      "max_outage_prefix_num": 1, "total_prefix_num": 8, "max_outage_prefix_ratio": 0.125
+    }
+  ]
+}

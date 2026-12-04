@@ -1,0 +1,132 @@
+[
+  {
+    "caseId": "C3",
+    "path": "/api/v1/resources",
+    "query": {
+      "end_time": "2026-03-01 08:29:00",
+      "start_time": "2026-03-01 08:02:00"
+    }
+  },
+  {
+    "caseId": "C11",
+    "path": "/api/v1/features/countries/overview",
+    "query": {
+      "country": "测试甲区",
+      "end_time": "2026-03-01 08:10:00",
+      "start_time": "2026-03-01 07:55:00"
+    }
+  },
+  {
+    "caseId": "C12",
+    "path": "/api/v1/features/outages/country-prefix",
+    "query": {
+      "country": "测试乙区",
+      "end_time": "2026-03-01 08:30:00",
+      "start_time": "2026-03-01 08:00:00",
+      "version": "delivery_78cd01b80a26bdbdf7ec506fc756e8652e128401de2174fa1a94e0c9e0bbc1a0"
+    }
+  },
+  {
+    "caseId": "C17",
+    "path": "/api/v1/features/countries/overview",
+    "query": {
+      "country": "测试甲区",
+      "end_time": "2026-03-01 08:30:00",
+      "start_time": "2026-03-01 08:00:00"
+    }
+  },
+  {
+    "caseId": "C26",
+    "path": "/api/v1/features/outages/as-prefix",
+    "query": {
+      "asn": "64500",
+      "end_time": "2026-03-01 08:30:00",
+      "start_time": "2026-03-01 08:00:00",
+      "summary_seconds": "1800"
+    }
+  },
+  {
+    "caseId": "C28",
+    "path": "/api/v1/features/ases/overview",
+    "query": {
+      "asn": "64503",
+      "end_time": "2026-03-01 08:30:00",
+      "start_time": "2026-03-01 08:00:00"
+    }
+  },
+  {
+    "caseId": "C31",
+    "path": "/api/v1/features/countries/overview",
+    "query": {
+      "country": "测试甲区",
+      "end_time": "2026-03-01 08:30:00",
+      "limit": "3",
+      "start_time": "2026-03-01 08:00:00"
+    }
+  },
+  {
+    "caseId": "C31",
+    "path": "/api/v1/result-rollups",
+    "query": {
+      "end_time": "2026-03-01 08:30:00",
+      "family": "all",
+      "grain": "hour",
+      "scope": "country",
+      "start_time": "2026-03-01 08:00:00",
+      "subject": "测试甲区"
+    }
+  },
+  {
+    "caseId": "C31",
+    "path": "/api/v1/features/countries/overview",
+    "query": {
+      "country": "测试甲区",
+      "end_time": "2026-03-01 08:30:00",
+      "start_time": "2026-03-01 08:00:00"
+    }
+  },
+  {
+    "caseId": "C36",
+    "path": "/api/v2/country-outages/synthetic-incident/asns",
+    "query": {
+      "page": "1",
+      "page_size": "50",
+      "publication_id": "synthetic-publication-v1"
+    }
+  },
+  {
+    "caseId": "C36",
+    "path": "/api/v2/country-outages/synthetic-incident/overview",
+    "query": {
+      "publication_id": "synthetic-publication-v1"
+    }
+  },
+  {
+    "caseId": "C36",
+    "path": "/api/v2/country-outages/synthetic-incident/asns",
+    "query": {
+      "classification": "all",
+      "page": "1",
+      "page_size": "60",
+      "publication_id": "synthetic-publication-v1"
+    }
+  },
+  {
+    "caseId": "C38",
+    "path": "/api/v1/features/countries/overview",
+    "query": {
+      "country": "测试甲区",
+      "end_time": "2026-03-01 08:30:00",
+      "start_time": "2026-03-01 08:00:00"
+    }
+  },
+  {
+    "caseId": "C41",
+    "path": "/api/v1/features/countries/overview",
+    "query": {
+      "country": "测试甲区",
+      "end_time": "2026-03-01 08:30:00",
+      "start_time": "2026-03-01 08:15:00"
+    }
+  }
+]

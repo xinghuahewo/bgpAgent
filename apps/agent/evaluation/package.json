@@ -1,0 +1,28 @@
+{
+  "name": "domeye-query-evaluation",
+  "private": true,
+  "type": "module",
+  "description": "问数 Agent 离线评测与真实模型评测入口；仅研发使用，不随线上服务安装。",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "eval:offline": "node run-eval.mjs --mode offline",
+    "eval:live": "node run-eval.mjs --mode live",
+    "test": "node --experimental-test-module-mocks --test --test-concurrency=2 *.test.mjs",
+    "regrade": "node regrade.mjs",
+    "adjudicate": "node adjudicate.mjs",
+    "review:model": "node model-review.mjs",
+    "compile:cases": "node compile-cases.mjs"
+  },
+  "devDependencies": {
+    "@opentelemetry/api": "1.9.1",
+    "@opentelemetry/core": "2.11.0",
+    "@opentelemetry/exporter-trace-otlp-http": "0.222.0",
+    "@opentelemetry/resources": "2.11.0",
+    "@opentelemetry/sdk-trace-base": "2.11.0",
+    "ajv": "8.20.0",
+    "js-yaml": "5.4.1",
+    "promptfoo": "0.123.1"
+  }
+}

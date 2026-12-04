@@ -1,0 +1,39 @@
+{
+  "name": "domeye-three-tools",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Domeye 三工具自然语言问数",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "postinstall": "node scripts/patch-sdk-dependency.mjs",
+    "chat": "node cli.mjs",
+    "check": "node --check models.mjs && node --check agent.mjs && node --check tools.mjs && node --check api-operations.mjs && node --check schema-tools.mjs && node --check cli.mjs && node --check server.mjs && node --check web/app.js && node --check runtime/source-receipt.mjs && node --check runtime/truncate.mjs && node --check runtime/settings.mjs && node --check scripts/prepare-docs.mjs && node --check web/reports.js && node --check reporting/service.mjs && node --check reporting/store.mjs && node --check reporting/review-cli.mjs && node --check reporting/writer.mjs && node --check reporting/worker.mjs && node --check reporting/model-call.mjs && node --check runtime/comparison-presentation.mjs && node --check runtime/pi-session.mjs && node --check evaluation/compare-pi-session.mjs && node --check evaluation/fixture-response.mjs && node --check agent-baseline.mjs && node --check attachments.mjs && node --check runtime/attachment-worker.mjs && node --check runtime/sources.mjs && node --check reporting/unified-source.mjs && node --check reporting/chat-tool.mjs && node --check reporting/request.mjs",
+    "test:executor": "node --test runtime/executor.test.mjs",
+    "test:session": "node --experimental-test-module-mocks --test session.test.mjs",
+    "test:contracts": "node --test models.test.mjs api-operations.test.mjs spec.test.mjs schema-tools.test.mjs datasets.test.mjs docs.test.mjs runtime/request-policy.test.mjs runtime/source-receipt.test.mjs runtime/response-source.test.mjs runtime/settings.test.mjs runtime/model-options.test.mjs",
+    "test:integration": "node --experimental-test-module-mocks --test request-policy.integration.test.mjs result-reuse.integration.test.mjs",
+    "test:search": "node --experimental-test-module-mocks --test api-operations.integration.test.mjs search.integration.test.mjs search-selection.integration.test.mjs tools-context.integration.test.mjs",
+    "web": "node server.mjs",
+    "test:web": "node --test server.test.mjs attachments.test.mjs web.test.mjs runtime/text-stream.test.mjs report-server.test.mjs reports-web.test.mjs",
+    "test:loop": "node --experimental-test-module-mocks --test agent-loop.integration.test.mjs model-timing.integration.test.mjs",
+    "test:reports": "node --test reporting/*.test.mjs",
+    "test:comparison": "node --experimental-test-module-mocks --test comparison-definitions.integration.test.mjs comparison-evidence.integration.test.mjs",
+    "test:pi-sdk": "node --experimental-test-module-mocks --test pi-session.integration.test.mjs comparison-sdk.integration.test.mjs",
+    "test:quality-fixture": "node --experimental-test-module-mocks --test evaluation/fixture-response.test.mjs"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "0.87.0",
+    "@earendil-works/pi-ai": "0.87.0",
+    "@earendil-works/pi-coding-agent": "0.87.0",
+    "brace-expansion": "5.0.12",
+    "quickjs-emscripten": "0.32.0",
+    "typebox": "1.3.34",
+    "unpdf": "1.8.1"
+  },
+  "overrides": {
+    "brace-expansion": "5.0.12"
+  }
+}

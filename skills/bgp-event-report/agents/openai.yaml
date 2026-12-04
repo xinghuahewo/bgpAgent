@@ -1,0 +1,4 @@
+interface:
+  display_name: "BGP 事件报告"
+  short_description: "用已有路由观测分析事件、核对统计口径，撰写专业中文报告与图表"
+  default_prompt: "使用 $bgp-event-report，从已有 BGP 数据分析事件并撰写中文报告。"

@@ -1,0 +1,27 @@
+# 重判：原样回放已保存的回答与元数据（不调用模型），按当前 cases.yaml 重新判分并重算统计。
+# 回放清单由 regrade.mjs 经环境变量 DOMEYE_EVAL_SAVED 传入；由 make query-eval-regrade 调用。
+# 真实评测保存了每次运行的完整历史，重判时据此重建 Trace 时间线；离线运行不保存历史，重判结果没有时间线。
+description: Domeye 问数 Agent 评测（重判）
+prompts:
+  - '{{caseId}}'
+# 每个模型一个回放提供方，标签与真实评测相同，重判结果仍按模型分列；regrade.mjs 只启用原结果中出现过的模型。
+# deepseek-v4-pro 仅用于重判 2026-10-12 之前的历史运行。
+providers:
+  - id: file://provider.mjs
+    label: deepseek-flash
+    config: { mode: saved, model: deepseek-flash, otlpEndpoint: 'http://127.0.0.1:14318/v1/traces' }
+  - id: file://provider.mjs
+    label: glm-5.3-flashx
+    config: { mode: saved, model: glm-5.3-flashx, otlpEndpoint: 'http://127.0.0.1:14318/v1/traces' }
+  - id: file://provider.mjs
+    label: deepseek-v4-pro
+    config: { mode: saved, model: deepseek-v4-pro, otlpEndpoint: 'http://127.0.0.1:14318/v1/traces' }
+tracing:
+  enabled: true
+  otlp:
+    http:
+      enabled: true
+      host: 127.0.0.1
+      port: 14318
+tests:
+  - file://cases.yaml

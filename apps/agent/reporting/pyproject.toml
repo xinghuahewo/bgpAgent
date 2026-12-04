@@ -1,0 +1,13 @@
+[project]
+name = "domeye-report-tools"
+version = "0.1.0"
+description = "Domeye 内部报告的确定性统计与绘图环境"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "reportlab==4.4.9",
+    "pypdfium2==5.13.0",
+    "pillow==12.3.0",
+]
+
+[tool.uv]
+package = false

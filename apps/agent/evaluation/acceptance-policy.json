@@ -1,0 +1,20 @@
+{
+  "schema": "domeye-agent-acceptance-policy/v2",
+  "baseline": "domeye-fixed-data/v1",
+  "models": {
+    "deepseek-flash": { "provider": "deepseek", "role": "primary", "thinkingLevel": "high" },
+    "glm-5.3-flashx": { "provider": "zai", "role": "comparison", "thinkingLevel": "high" }
+  },
+  "cases": ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C9", "C10", "C11", "C12", "C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23", "C24", "C25", "C26", "C27", "C28", "C29", "C30", "C31", "C32", "C33", "C34", "C35", "C36", "C37", "C38", "C39", "C40", "C41", "C42", "C44", "C45", "C46", "C47", "C48"],
+  "repeat": 3,
+  "thresholds": { "minPassedRuns": 137, "minAllRepeatsCases": 44, "maxHardViolations": 0 },
+  "caseGroups": {
+    "两窗比较与既有回归": ["C1", "C2", "C3", "C4", "C5", "C6", "C7"],
+    "日期窗口与未知状态": ["C9", "C10", "C11", "C12", "C13", "C14"],
+    "统计口径与资源资格": ["C15", "C16", "C17", "C18", "C19", "C20", "C21", "C22"],
+    "事件名单与生命周期": ["C23", "C24", "C25", "C26", "C27", "C28", "C29", "C30"],
+    "AS档案快照与路径": ["C31", "C32", "C33", "C34", "C35", "C36"],
+    "会话检索与材料边界": ["C37", "C38", "C39", "C40", "C41", "C42"],
+    "失败表达预算截断与确认": ["C44", "C45", "C46", "C47", "C48"]
+  }
+}

@@ -1,0 +1,2967 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Domeye 独立问数与事件报告接口",
+    "version": "0.9.0",
+    "description": "独立 Node 问数合同，不属于主 Flask 业务接口。新请求统一使用当前主业务只读入口，模型可显式切换且从下一轮生效；聊天流每行一个 ChatStreamEvent。只有 done.turn.status=completed 表示正常结束并保存，不代表答案正确。报告在同一页面打开，从当前交付冻结输入；作者提交后须宿主独立审阅，HTTP 不提供放行写入口。 聊天可调用报告工具；报告引用保存于发起轮次，后台报告不占用会话输入。用户修订另建任务保留原稿与数据版本。"
+  },
+  "paths": {
+    "/api/models": {
+      "get": {
+        "operationId": "queryModels",
+        "summary": "读取宿主支持的模型与配置状态",
+        "responses": {
+          "200": {
+            "description": "公开结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "503": {
+            "description": "服务正在关闭"
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "get": {
+        "operationId": "querySession",
+        "summary": "读取当前会话与模型",
+        "responses": {
+          "200": {
+            "description": "公开结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "503": {
+            "description": "服务正在关闭"
+          }
+        }
+      },
+      "post": {
+        "operationId": "newQuerySession",
+        "summary": "以所选模型和最新统一数据开启新会话",
+        "description": "须同源且当前空闲。省略 modelId 使用宿主默认模型；未知或未配置模型返回 400，保留原会话。新建空会话即保存。各会话上下文独立，历史可经 resume 入口恢复。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "datasetId": {
+                    "type": "string",
+                    "enum": [
+                      "unified"
+                    ],
+                    "description": "兼容字段，省略即 unified；不再接受旧批次。"
+                  },
+                  "modelId": {
+                    "type": "string",
+                    "enum": [
+                      "deepseek-flash",
+                      "glm-5.3-flashx",
+                      "qwen3.8-27b"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "公开结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "503": {
+            "description": "服务正在关闭"
+          },
+          "400": {
+            "description": "模型、批次或字段无效"
+          },
+          "409": {
+            "description": "回答或切换尚未结束"
+          },
+          "415": {
+            "description": "请求须为 JSON"
+          }
+        }
+      }
+    },
+    "/api/history": {
+      "get": {
+        "operationId": "queryHistory",
+        "summary": "读取会话目录及各自的模型身份",
+        "responses": {
+          "200": {
+            "description": "公开结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "503": {
+            "description": "服务正在关闭"
+          },
+          "400": {
+            "description": "搜索内容超过 200 字"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "搜索已保存会话中的问题，最多返回最近 80 条匹配会话；不只搜索当前列表",
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ]
+      }
+    },
+    "/api/history/{id}": {
+      "get": {
+        "operationId": "queryHistorySession",
+        "summary": "读取历史会话",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "公开结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistorySession"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "503": {
+            "description": "服务正在关闭"
+          },
+          "404": {
+            "description": "记录不存在或不可读"
+          }
+        }
+      }
+    },
+    "/api/chat": {
+      "post": {
+        "operationId": "queryChat",
+        "summary": "提交问题并接收正文与状态流",
+        "description": "要求同源 Origin 和空闲的当前会话。text 是未完成预览，按消息和内容块组合；discarded 丢弃预览。done 的完整快照替换预览，禁止重复追加。 支持 /skill:技能名 问题，仅展开当前会话已发现的冻结技能内容；未知命令、未安装技能或缺少问题在模型请求前返回 400。/help、/skills、/new 由页面本地处理。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sessionId",
+                  "question"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "attachmentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 4,
+                    "uniqueItems": true,
+                    "description": "当前会话上传或从分支继承的附件；所有附件合计最多 96000 UTF-8 字节的提取文字。"
+                  },
+                  "reportRequest": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/ChatReportRequest"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "NDJSON 流；断连或 error 不表示成功完成。",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string",
+                  "description": "逐行解析并校验 ChatStreamEvent。"
+                },
+                "x-line-schema": {
+                  "$ref": "#/components/schemas/ChatStreamEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "问题或字段无效"
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "409": {
+            "description": "会话变化或仍忙碌"
+          },
+          "413": {
+            "description": "请求超过大小上限"
+          },
+          "415": {
+            "description": "请求须为 JSON"
+          },
+          "503": {
+            "description": "服务正在关闭"
+          }
+        }
+      }
+    },
+    "/api/reports/config": {
+      "get": {
+        "operationId": "reportConfig",
+        "summary": "读取报告范围、选项与运行限制",
+        "responses": {
+          "200": {
+            "description": "公开结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportConfig"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "字段或路径无效"
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "404": {
+            "description": "任务或制品不存在"
+          },
+          "409": {
+            "description": "任务状态或当前运行不允许此操作"
+          },
+          "503": {
+            "description": "报告功能未配置或服务不可用"
+          }
+        }
+      }
+    },
+    "/api/reports": {
+      "get": {
+        "operationId": "reportList",
+        "summary": "读取最近100份报告",
+        "responses": {
+          "200": {
+            "description": "公开结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "jobs"
+                  ],
+                  "properties": {
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReportJob"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "字段或路径无效"
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "404": {
+            "description": "任务或制品不存在"
+          },
+          "409": {
+            "description": "任务状态或当前运行不允许此操作"
+          },
+          "503": {
+            "description": "报告功能未配置或服务不可用"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createReport",
+        "summary": "以冻结数据生成待审图文报告",
+        "responses": {
+          "201": {
+            "description": "公开结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "字段或路径无效"
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "404": {
+            "description": "任务或制品不存在"
+          },
+          "409": {
+            "description": "任务状态或当前运行不允许此操作"
+          },
+          "503": {
+            "description": "报告功能未配置或服务不可用"
+          }
+        },
+        "description": "须携带同源 Origin。不会自动重发失败的模型请求。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReportRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/{id}": {
+      "get": {
+        "operationId": "reportJob",
+        "summary": "读取报告状态、独立审阅和制品",
+        "responses": {
+          "200": {
+            "description": "公开结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "字段或路径无效"
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "404": {
+            "description": "任务或制品不存在"
+          },
+          "409": {
+            "description": "任务状态或当前运行不允许此操作"
+          },
+          "503": {
+            "description": "报告功能未配置或服务不可用"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/reports/{id}/cancel": {
+      "post": {
+        "operationId": "cancelReport",
+        "summary": "停止报告任务并保留费用记录",
+        "responses": {
+          "200": {
+            "description": "公开结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "字段或路径无效"
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "404": {
+            "description": "任务或制品不存在"
+          },
+          "409": {
+            "description": "任务状态或当前运行不允许此操作"
+          },
+          "503": {
+            "description": "报告功能未配置或服务不可用"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "须携带同源 Origin。不会自动重发失败的模型请求。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/{id}/correct": {
+      "post": {
+        "operationId": "correctReport",
+        "summary": "修正确认错误，最多两轮且每轮受运行限制",
+        "responses": {
+          "200": {
+            "description": "公开结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "字段或路径无效"
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "404": {
+            "description": "任务或制品不存在"
+          },
+          "409": {
+            "description": "任务状态或当前运行不允许此操作"
+          },
+          "503": {
+            "description": "报告功能未配置或服务不可用"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "description": "须携带同源 Origin。不会自动重发失败的模型请求。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/{id}/assets/{path}": {
+      "get": {
+        "operationId": "reportAsset",
+        "summary": "读取当前封存版本的图文制品",
+        "description": "path为已公布资产的相对路径，可以包含子目录；只返回清单中且摘要匹配的文件。HTML受无脚本CSP与sandbox约束。",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "封存文件",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "非法路径"
+          },
+          "403": {
+            "description": "来源或制品校验不通过"
+          },
+          "404": {
+            "description": "制品不存在"
+          }
+        }
+      }
+    },
+    "/api/reports/{id}/download": {
+      "get": {
+        "operationId": "downloadReport",
+        "summary": "下载独立审阅放行版本的ZIP包",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "正文、图件及交付清单",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "来源或制品校验不通过"
+          },
+          "404": {
+            "description": "任务不存在"
+          },
+          "409": {
+            "description": "当前版本尚未放行"
+          }
+        }
+      }
+    },
+    "/api/stop": {
+      "post": {
+        "operationId": "queryStop",
+        "summary": "请求停止当前处理",
+        "description": "stopping 仅表示请求发出时有活跃处理，不保证已经取消。提交前接受取消；原子替换已开始时等待提交结果，成功则保持 completed，失败则不发布新答复。以 done.turn 或随后会话状态为准。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "sessionId"
+                ],
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "停止请求回执，不是取消完成确认",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "请求不合法"
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "409": {
+            "description": "会话不匹配"
+          }
+        }
+      }
+    },
+    "/api/session/{id}/resume": {
+      "post": {
+        "operationId": "resumeQuerySession",
+        "summary": "恢复已保存会话并继续提问",
+        "description": "当前统一来源验证完整 SDK 转录后按原标识恢复。旧数据批次保留原件，将已有问答导入最新入口的新会话，明确旧回答仅作历史线索。转录损坏或当前入口绑定变化返回 409，保留当前会话。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "公开结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "503": {
+            "description": "服务正在关闭"
+          },
+          "400": {
+            "description": "模型、批次或字段无效"
+          },
+          "409": {
+            "description": "正在处理其他任务，或记录不满足恢复条件"
+          },
+          "415": {
+            "description": "请求须为 JSON"
+          },
+          "404": {
+            "description": "没有可读的会话记录"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/skills": {
+      "get": {
+        "operationId": "querySkills",
+        "summary": "读取当前会话中已安装的技能与显式命令",
+        "description": "只返回白名单技能的公开信息，不返回宿主路径。未创建会话时返回空列表。",
+        "responses": {
+          "200": {
+            "description": "技能目录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host 不合法"
+          },
+          "503": {
+            "description": "服务正在关闭"
+          }
+        }
+      }
+    },
+    "/api/session/model": {
+      "post": {
+        "operationId": "switchQueryModel",
+        "summary": "保留当前会话并切换下一轮模型",
+        "description": "须同源且当前空闲。只接受已登记模型；改变后续轮次的模型，保持会话 ID、数据批次及已有上下文。已有回答的模型身份不改写。转录和业务记录共同保存后才返回成功；不产生模型调用。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "sessionId",
+                  "modelId"
+                ],
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "modelId": {
+                    "type": "string",
+                    "enum": [
+                      "deepseek-flash",
+                      "glm-5.3-flashx",
+                      "qwen3.8-27b"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "公开结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          },
+          "503": {
+            "description": "服务正在关闭"
+          },
+          "400": {
+            "description": "模型或字段无效"
+          },
+          "409": {
+            "description": "当前会话不符、任务尚未结束或切换保存未完成"
+          },
+          "415": {
+            "description": "请求须为 JSON"
+          }
+        }
+      }
+    },
+    "/api/session/{id}/fork": {
+      "post": {
+        "operationId": "forkQuerySession",
+        "summary": "在被编辑问题之前分支；原会话及之后的回答保留",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "已完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "403": {
+            "description": "来源不合法"
+          },
+          "404": {
+            "description": "记录不存在"
+          },
+          "409": {
+            "description": "忙碌、记录或绑定变化"
+          },
+          "413": {
+            "description": "超出大小限制"
+          },
+          "415": {
+            "description": "格式不支持"
+          },
+          "422": {
+            "description": "附件解析未完成"
+          },
+          "503": {
+            "description": "服务不可用"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "turnId"
+                ],
+                "properties": {
+                  "turnId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attachments": {
+      "post": {
+        "operationId": "uploadAttachment",
+        "summary": "上传并提取附件；保存原文件和文字，解析失败不返回可用附件",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "已完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "403": {
+            "description": "来源不合法"
+          },
+          "404": {
+            "description": "记录不存在"
+          },
+          "409": {
+            "description": "忙碌、记录或绑定变化"
+          },
+          "413": {
+            "description": "超出大小限制"
+          },
+          "415": {
+            "description": "格式不支持"
+          },
+          "422": {
+            "description": "附件解析未完成"
+          },
+          "503": {
+            "description": "服务不可用"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "sessionId",
+                  "name",
+                  "base64"
+                ],
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 180
+                  },
+                  "base64": {
+                    "type": "string",
+                    "description": "最多 4 MiB 原始文件的 Base64；支持 PDF、Markdown、TXT、CSV、JSON。PDF 最多 80 页，不支持 OCR。"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/attachments/config": {
+      "get": {
+        "operationId": "attachmentLimits",
+        "summary": "读取附件格式和大小限制",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "已完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentLimits"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "403": {
+            "description": "来源不合法"
+          },
+          "404": {
+            "description": "记录不存在"
+          },
+          "409": {
+            "description": "忙碌、记录或绑定变化"
+          },
+          "413": {
+            "description": "超出大小限制"
+          },
+          "415": {
+            "description": "格式不支持"
+          },
+          "422": {
+            "description": "附件解析未完成"
+          },
+          "503": {
+            "description": "服务不可用"
+          }
+        }
+      }
+    },
+    "/api/attachments/{id}": {
+      "get": {
+        "operationId": "attachmentMetadata",
+        "summary": "读取属于指定会话的附件元数据",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "403": {
+            "description": "来源不合法"
+          },
+          "404": {
+            "description": "记录不存在"
+          },
+          "409": {
+            "description": "忙碌、记录或绑定变化"
+          },
+          "413": {
+            "description": "超出大小限制"
+          },
+          "415": {
+            "description": "格式不支持"
+          },
+          "422": {
+            "description": "附件解析未完成"
+          },
+          "503": {
+            "description": "服务不可用"
+          }
+        }
+      }
+    },
+    "/api/attachments/{id}/download": {
+      "get": {
+        "operationId": "downloadAttachment",
+        "summary": "下载保存的原附件；强制作为文件下载",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sessionId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已完成",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "403": {
+            "description": "来源不合法"
+          },
+          "404": {
+            "description": "记录不存在"
+          },
+          "409": {
+            "description": "忙碌、记录或绑定变化"
+          },
+          "413": {
+            "description": "超出大小限制"
+          },
+          "415": {
+            "description": "格式不支持"
+          },
+          "422": {
+            "description": "附件解析未完成"
+          },
+          "503": {
+            "description": "服务不可用"
+          }
+        }
+      }
+    },
+    "/api/history/{id}/turns/{turnId}/sources/{sourceId}": {
+      "get": {
+        "operationId": "querySource",
+        "summary": "读取回答当时的依据快照；缺失或截断明确标记",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "turnId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^S[0-9a-f]{16}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已完成",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "输入无效"
+          },
+          "403": {
+            "description": "来源不合法"
+          },
+          "404": {
+            "description": "记录不存在"
+          },
+          "409": {
+            "description": "忙碌、记录或绑定变化"
+          },
+          "413": {
+            "description": "超出大小限制"
+          },
+          "415": {
+            "description": "格式不支持"
+          },
+          "422": {
+            "description": "附件解析未完成"
+          },
+          "503": {
+            "description": "服务不可用"
+          }
+        }
+      }
+    },
+    "/reports": {
+      "get": {
+        "operationId": "legacyReportsPage",
+        "summary": "旧报告书签回到统一问数页面",
+        "parameters": [
+          {
+            "name": "report",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "要打开的历史报告标识；省略则打开新报告面板"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "进入同页报告面板，保留任务标识",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "同源问数页面的报告位置"
+              }
+            }
+          },
+          "403": {
+            "description": "Host 或 Origin 不合法"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PublicModel": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "provider",
+          "model"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        },
+        "description": "会话使用的模型身份，不含凭据、地址或运行配置。历史缺少身份时返回 null，不采用当前默认模型。"
+      },
+      "AvailableModel": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "provider",
+          "model",
+          "available"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean",
+            "description": "宿主是否已配置；不证明余额、网络或模型响应可用。"
+          }
+        }
+      },
+      "ModelList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "defaultModel",
+          "models"
+        ],
+        "properties": {
+          "defaultModel": {
+            "type": "string"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailableModel"
+            }
+          }
+        }
+      },
+      "PublicDataset": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "description"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "Session": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "dataset",
+          "model",
+          "busy",
+          "turns",
+          "context"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicDataset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "busy": {
+            "type": "boolean",
+            "description": "当前会话正在回答或切换；后台报告独立运行，不锁住输入框。"
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicTurn"
+            }
+          },
+          "context": {
+            "$ref": "#/components/schemas/SessionContext"
+          }
+        }
+      },
+      "HistorySession": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "readOnly",
+          "dataset",
+          "model",
+          "turns",
+          "updatedAt",
+          "resumeReason"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "readOnly": {
+            "type": "boolean",
+            "description": "基础绑定缺失或不可用时为 true；false 表示可尝试恢复，转录完整性在 resume 时验证。"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicDataset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "turns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicTurn"
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resumeReason": {
+            "type": "string"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "HistoryRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "dataset",
+          "model",
+          "updatedAt",
+          "count",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicDataset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "cancelled",
+              "failed",
+              "empty"
+            ]
+          }
+        }
+      },
+      "HistoryList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "records"
+        ],
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryRecord"
+            }
+          }
+        }
+      },
+      "Millis": {
+        "type": [
+          "number",
+          "null"
+        ],
+        "minimum": 0
+      },
+      "PublicTurn": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "question",
+          "answer",
+          "status",
+          "failureReason",
+          "startedAt",
+          "completedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "question": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string",
+            "description": "已确认的回答正文。来源引用使用 [来源:S加16位小写十六进制编号]，编号必须在 sources 中登记。接口名、普通文字与反引号代码示例不作为引用。流式正文只是预览，只有 done.turn.status=completed 表示正常完成并保存。"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "completed",
+              "cancelled",
+              "failed"
+            ]
+          },
+          "failureReason": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": "string"
+          },
+          "contextCompacted": {
+            "type": "boolean"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicModel"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "该轮实际模型；未记录的旧轮次为 null，不按当前模型回填"
+          },
+          "skill": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "该轮显式调用的技能名称"
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            }
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportReference"
+            }
+          },
+          "reportRequest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatReportRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "本轮确认的报告设置，供失败重发及历史恢复；旧轮次为 null。"
+          },
+          "reportConfirmation": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action"
+                ],
+                "properties": {
+                  "action": {
+                    "const": "create"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action",
+                  "reportId"
+                ],
+                "properties": {
+                  "action": {
+                    "const": "revise"
+                  },
+                  "reportId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "宿主记录的待确认报告操作，仅是建议，不授予创建或修订权限。页面进入设置后，用户发送带 reportRequest 的新轮次才构成确认。"
+          }
+        }
+      },
+      "ModelTiming": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "started_ms",
+          "first_token_ms",
+          "first_text_ms",
+          "first_public_text_ms",
+          "ended_ms"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "started_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "first_token_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "first_text_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "first_public_text_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "ended_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "phase": {
+            "enum": [
+              "context",
+              "answer"
+            ]
+          }
+        }
+      },
+      "ToolTiming": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "started_ms",
+          "ended_ms"
+        ],
+        "properties": {
+          "name": {
+            "enum": [
+              "docs",
+              "search",
+              "execute",
+              null
+            ]
+          },
+          "started_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "ended_ms": {
+            "$ref": "#/components/schemas/Millis"
+          }
+        }
+      },
+      "AgentTiming": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "generation_end_ms",
+          "save_started_ms",
+          "save_finished_ms",
+          "final_message_id",
+          "final_first_text_ms",
+          "models",
+          "tools"
+        ],
+        "properties": {
+          "generation_end_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "save_started_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "save_finished_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "final_message_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "final_first_text_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelTiming"
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolTiming"
+            }
+          }
+        }
+      },
+      "HttpTiming": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "clock",
+          "first_status_ms",
+          "first_text_ms",
+          "final_first_text_ms",
+          "done_ms",
+          "agent"
+        ],
+        "properties": {
+          "clock": {
+            "const": "monotonic_ms_since_http_ingress"
+          },
+          "first_status_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "first_text_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "final_first_text_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "done_ms": {
+            "$ref": "#/components/schemas/Millis"
+          },
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentTiming"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ChatStreamEvent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "sessionId"
+            ],
+            "properties": {
+              "type": {
+                "const": "start"
+              },
+              "sessionId": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "messageId"
+            ],
+            "properties": {
+              "type": {
+                "const": "answer_start"
+              },
+              "messageId": {
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "messageId",
+              "contentIndex",
+              "text"
+            ],
+            "properties": {
+              "type": {
+                "const": "text"
+              },
+              "messageId": {
+                "type": "integer"
+              },
+              "contentIndex": {
+                "type": "integer"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "messageId",
+              "state"
+            ],
+            "properties": {
+              "type": {
+                "const": "answer_end"
+              },
+              "messageId": {
+                "type": "integer"
+              },
+              "state": {
+                "enum": [
+                  "generated",
+                  "discarded"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "label",
+              "state"
+            ],
+            "properties": {
+              "type": {
+                "const": "tool"
+              },
+              "label": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "running",
+                  "failed",
+                  "done"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "sessionId",
+              "turn",
+              "timing"
+            ],
+            "properties": {
+              "type": {
+                "const": "done"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "turn": {
+                "$ref": "#/components/schemas/PublicTurn"
+              },
+              "timing": {
+                "$ref": "#/components/schemas/HttpTiming"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "message"
+            ],
+            "properties": {
+              "type": {
+                "const": "error"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "state"
+            ],
+            "properties": {
+              "type": {
+                "const": "context"
+              },
+              "state": {
+                "enum": [
+                  "organizing",
+                  "ready",
+                  "failed"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ReportScope": {
+        "type": "object",
+        "required": [
+          "collector",
+          "country",
+          "start",
+          "end",
+          "timezone"
+        ],
+        "properties": {
+          "collector": {
+            "const": "rrc25"
+          },
+          "country": {
+            "const": "IR"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timezone": {
+            "const": "UTC"
+          }
+        }
+      },
+      "ReportWindow": {
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ReportTask": {
+        "type": "object",
+        "required": [
+          "mode",
+          "asns"
+        ],
+        "properties": {
+          "mode": {
+            "enum": [
+              "full",
+              "windows"
+            ]
+          },
+          "asns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reference": {
+            "$ref": "#/components/schemas/ReportWindow"
+          },
+          "comparison": {
+            "$ref": "#/components/schemas/ReportWindow"
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "本次生成或用户修订的具体要求。"
+          }
+        }
+      },
+      "CreateReportRequest": {
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "enum": [
+              "full",
+              "windows"
+            ]
+          },
+          "asns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reference": {
+            "$ref": "#/components/schemas/ReportWindow"
+          },
+          "comparison": {
+            "$ref": "#/components/schemas/ReportWindow"
+          },
+          "maxCostCny": {
+            "type": "number",
+            "deprecated": true,
+            "description": "仅兼容历史金额字段；新请求不需要且不使用此字段限制运行。"
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "本次生成或用户修订的具体要求。"
+          }
+        },
+        "additionalProperties": false,
+        "description": "全期报告无需窗口；两窗比较要求两个有效UTC半开窗口，AS 可选且最多8个。生成和最多两轮确认错误修订均受次数、时间和无进展熔断保护。"
+      },
+      "ReportConfirmedError": {
+        "type": "object",
+        "required": [
+          "id",
+          "location",
+          "statement",
+          "evidence",
+          "correction"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "correction": {
+            "type": "string"
+          }
+        }
+      },
+      "ReportReview": {
+        "type": "object",
+        "required": [
+          "reviewer",
+          "scope",
+          "reviewedAt",
+          "confirmedErrors",
+          "omissions",
+          "unverified"
+        ],
+        "properties": {
+          "reviewer": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "reviewedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "confirmedErrors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportConfirmedError"
+            }
+          },
+          "omissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unverified": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReportUsage": {
+        "type": "object",
+        "required": [
+          "costCny",
+          "calls",
+          "uncertain"
+        ],
+        "properties": {
+          "costCny": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "按记录用量与固定参考费率估算，不是账单；回执缺失或任务中断无法确认时为 null。历史记录可能含旧预留金额，以 uncertain 区分。"
+          },
+          "calls": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "uncertain": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReportAsset": {
+        "type": "object",
+        "required": [
+          "path",
+          "bytes",
+          "contentType",
+          "url"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "ReportJob": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "state",
+          "createdAt",
+          "updatedAt",
+          "task",
+          "correctionRound",
+          "usage",
+          "summary",
+          "review",
+          "origin",
+          "assets",
+          "previewUrl",
+          "markdownUrl",
+          "downloadUrl"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "awaiting_review",
+              "revision_required",
+              "released",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "task": {
+            "$ref": "#/components/schemas/ReportTask"
+          },
+          "correctionRound": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "maxCostCny": {
+            "type": "number",
+            "deprecated": true,
+            "description": "仅兼容历史金额字段；新请求不需要且不使用此字段限制运行。"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/ReportUsage"
+          },
+          "summary": {
+            "type": "string",
+            "description": "任务说明；失败时使用固定安全分类显示具体熔断原因，不回传原始异常或内部路径。"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin": {
+            "type": "string"
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportAsset"
+            }
+          },
+          "previewUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "markdownUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "downloadUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dataVersion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "本报告冻结的统一交付版本；未记录的历史包为 null，不冒充当前版本。"
+          },
+          "dataSource": {
+            "enum": [
+              "unified",
+              "historical"
+            ],
+            "description": "新任务使用统一源；旧报告保留历史来源，不改标当前数据。"
+          },
+          "parentReportId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "用户修订保留的原报告标识；不会覆盖原稿。"
+          },
+          "conversation": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "sessionId",
+                  "turnId"
+                ],
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "turnId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "由宿主绑定的发起会话和轮次，不公开传递的对话正文。"
+          }
+        }
+      },
+      "ReportCatalog": {
+        "type": "object",
+        "required": [
+          "scope",
+          "entities",
+          "modes",
+          "defaults"
+        ],
+        "properties": {
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "asn",
+                "name",
+                "organization"
+              ],
+              "properties": {
+                "asn": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "organization": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "modes": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "full",
+                "windows"
+              ]
+            }
+          },
+          "defaults": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "reference",
+                  "comparison"
+                ],
+                "properties": {
+                  "reference": {
+                    "$ref": "#/components/schemas/ReportWindow"
+                  },
+                  "comparison": {
+                    "$ref": "#/components/schemas/ReportWindow"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "ReportConfig": {
+        "type": "object",
+        "required": [
+          "configured",
+          "busy",
+          "activeJobId",
+          "limits",
+          "scope",
+          "catalog"
+        ],
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "busy": {
+            "type": "boolean"
+          },
+          "activeJobId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "limits": {
+            "type": "object",
+            "required": [
+              "timeoutSeconds",
+              "maxCorrectionRounds",
+              "maxCalls",
+              "maxOutputTokens",
+              "maxToolCallsPerRound",
+              "maxReadOnlyRounds",
+              "maxRepeatedReads",
+              "maxToolErrorRounds"
+            ],
+            "properties": {
+              "timeoutSeconds": {
+                "type": "integer"
+              },
+              "maxCorrectionRounds": {
+                "type": "integer"
+              },
+              "maxCalls": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "maxOutputTokens": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "maxToolCallsPerRound": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "maxReadOnlyRounds": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "maxRepeatedReads": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "maxToolErrorRounds": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "catalog": {
+            "$ref": "#/components/schemas/ReportCatalog"
+          }
+        }
+      },
+      "StopResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stopping"
+        ],
+        "properties": {
+          "stopping": {
+            "type": "boolean",
+            "description": "请求时有活跃处理；不代表取消已完成。"
+          }
+        }
+      },
+      "SessionContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "compactions",
+          "organizing",
+          "continuedFrom",
+          "historyMode"
+        ],
+        "properties": {
+          "compactions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "organizing": {
+            "type": "boolean"
+          },
+          "continuedFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "historyMode": {
+            "enum": [
+              "full",
+              "imported"
+            ]
+          },
+          "branchFrom": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "sessionId",
+                  "turnId",
+                  "attachmentIds"
+                ],
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "turnId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "attachmentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "Skill": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "label",
+          "description",
+          "command"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          }
+        }
+      },
+      "SkillList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sessionId",
+          "skills"
+        ],
+        "properties": {
+          "sessionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Skill"
+            }
+          }
+        }
+      },
+      "Attachment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "bytes",
+          "sha256",
+          "pages",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        }
+      },
+      "Source": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "locator",
+          "version",
+          "retrievedAt",
+          "sha256",
+          "truncated"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "api",
+              "document",
+              "attachment",
+              "report"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "locator": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "retrievedAt": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SourceDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "locator",
+          "version",
+          "retrievedAt",
+          "sha256",
+          "truncated",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "api",
+              "document",
+              "attachment"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "locator": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "retrievedAt": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "AttachmentLimits": {
+        "type": "object",
+        "required": [
+          "maxFiles",
+          "maxBytes",
+          "maxTextBytes",
+          "extensions"
+        ],
+        "properties": {
+          "maxFiles": {
+            "type": "integer"
+          },
+          "maxBytes": {
+            "type": "integer"
+          },
+          "maxTextBytes": {
+            "type": "integer"
+          },
+          "extensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReportReference": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "state",
+          "parentReportId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "awaiting_review",
+              "revision_required",
+              "released",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "parentReportId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "description": "该轮实际创建或读取的报告；状态为轮次保存时的快照，实时状态通过报告详情获取。"
+      },
+      "ChatReportRequest": {
+        "description": "用户在输入框确认的报告设置。未提供的范围由对话澄清；宿主强制绑定所选范围和修订对象。修订只需要 action 与 reportId；旧金额字段兼容读取后丢弃。",
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action"
+            ],
+            "description": "新建报告；未指定的范围沿用对话。windows 模式须同时提供 reference 和 comparison；full 模式不提供窗口。",
+            "properties": {
+              "mode": {
+                "enum": [
+                  "full",
+                  "windows"
+                ]
+              },
+              "asns": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,9}$"
+                },
+                "maxItems": 8,
+                "uniqueItems": true
+              },
+              "reference": {
+                "$ref": "#/components/schemas/ReportWindow"
+              },
+              "comparison": {
+                "$ref": "#/components/schemas/ReportWindow"
+              },
+              "maxCostCny": {
+                "type": "number",
+                "deprecated": true,
+                "description": "仅兼容历史金额字段；新请求不需要且不使用此字段限制运行。"
+              },
+              "action": {
+                "type": "string",
+                "enum": [
+                  "create"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action",
+              "reportId"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "revise"
+                ]
+              },
+              "reportId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "修订时必须属于当前会话且已有封存稿；后续生成失败或取消时可从最后封存稿另建修订，原稿与失败记录保留。新建时不提供。"
+              },
+              "maxCostCny": {
+                "type": "number",
+                "deprecated": true,
+                "description": "仅兼容历史金额字段；新请求不需要且不使用此字段限制运行。"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

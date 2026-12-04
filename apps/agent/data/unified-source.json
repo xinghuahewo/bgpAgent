@@ -1,0 +1,16 @@
+{
+  "说明": "从固定数据简化及 D1 空值语义的 Core 发布候选导出合同；概览资源附状态、无快照路径数为空、档案附 null_reasons。数据近期固定，合同摘要不作为业务数据版本。",
+  "source_directory": "/home/bgpdata/domeyenew/releases/core-fixed-data-20261015a",
+  "source_commit": "a2a5051d2f4e20850a97a843d490eaa08d189922",
+  "source_commit_note": "D1 来源提交；实际发布以该目录本次发布清单及逐文件摘要为准，基底为 core-aligned-20261012a。",
+  "api_base_url": "http://127.0.0.1:28473",
+  "contract_sha256": "ab094eb3b6f840e08cea55b68e8813f7f6593ad82d01f684774a691ce031eaa0",
+  "query_spec_sha256": "f0ca819d5b3ae2e8fd113d2d23401627b0e6a9774f5f5c82c29fe0d612dfb439",
+  "query_spec_note": "只展开 servers=/api/v1 到路径；已含 /api/ 的路径保持原样，正文与本地引用保持不变。",
+  "based_on": {
+    "query_spec": "openapi-unified-20261009.json",
+    "query_spec_sha256": "9eda0855a7a162063ee8ff2056cc2cda710205e022d79c21e97e52dc1405e12e",
+    "source": "unified-source-20261009.json"
+  },
+  "verified_at": "2026-10-15"
+}
